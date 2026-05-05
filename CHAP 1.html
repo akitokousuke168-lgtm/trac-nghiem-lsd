@@ -1,0 +1,2021 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Luyện Tập Trắc Nghiệm - Lịch Sử Đảng</title>
+    <!-- Tích hợp Tailwind CSS để tạo giao diện -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Tùy chỉnh CSS thêm cho các hiệu ứng mượt mà */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        .hidden-view {
+            display: none !important;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .correct-ans {
+            background-color: #d1fae5;
+            border-color: #10b981;
+            color: #065f46;
+        }
+
+        /* Xanh lá */
+        .wrong-ans {
+            background-color: #fee2e2;
+            border-color: #ef4444;
+            color: #991b1b;
+        }
+
+        /* Đỏ */
+        .missed-ans {
+            background-color: #fef3c7;
+            border-color: #f59e0b;
+            color: #92400e;
+        }
+
+        /* Vàng (đáp án đúng nhưng ko chọn) */
+    </style>
+</head>
+
+<body class="text-gray-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-blue-700 text-white shadow-md py-4 px-6 flex justify-between items-center sticky top-0 z-50">
+        <div>
+            <h1 class="text-xl font-bold uppercase tracking-wide">LMS Trắc Nghiệm</h1>
+            <p class="text-sm text-blue-200">Môn Lịch sử Đảng Cộng sản Việt Nam</p>
+        </div>
+        <div id="user-info" class="hidden items-center gap-4">
+            <span class="font-medium bg-blue-800 px-3 py-1 rounded-full text-sm">MSSV: <span
+                    id="display-mssv"></span></span>
+            <button onclick="app.logout()" class="text-sm hover:underline text-blue-100">Đăng xuất</button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow container mx-auto px-4 py-8 max-w-4xl">
+
+        <!-- View: Login -->
+        <div id="view-login"
+            class="bg-white shadow-lg rounded-xl p-8 max-w-md mx-auto mt-10 fade-in text-center border-t-4 border-blue-600">
+            <h2 class="text-2xl font-bold mb-2 text-gray-800">Đăng Nhập</h2>
+            <p class="text-gray-500 mb-6 text-sm">Vui lòng nhập Mã số sinh viên / Số báo danh để hệ thống lưu lịch sử
+                làm bài.</p>
+            <form id="login-form" onsubmit="app.login(event)">
+                <input type="text" id="mssv-input" required placeholder="Nhập Mã số..."
+                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent mb-4 text-center text-lg font-medium">
+                <button type="submit"
+                    class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition duration-200 shadow-md">
+                    Bắt đầu học
+                </button>
+            </form>
+        </div>
+
+        <!-- View: Dashboard -->
+        <div id="view-dashboard" class="hidden-view fade-in">
+            <div class="bg-white shadow-md rounded-xl p-6 mb-6 border border-gray-100">
+                <div class="flex justify-between items-center mb-6 border-b pb-4">
+                    <h2 class="text-2xl font-bold text-gray-800">Bảng điều khiển</h2>
+                    <button onclick="app.startQuiz()"
+                        class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-6 rounded-lg transition duration-200 shadow shadow-green-200">
+                        + Làm bài mới (200 Câu)
+                    </button>
+                </div>
+
+                <h3 class="text-lg font-bold text-gray-700 mb-4">Lịch sử làm bài của bạn</h3>
+                <div id="history-container" class="overflow-x-auto">
+                    <!-- Bảng lịch sử sẽ được render bằng JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- View: Quiz -->
+        <div id="view-quiz" class="hidden-view fade-in">
+            <div
+                class="flex justify-between items-center mb-6 bg-white p-4 rounded-lg shadow-sm border border-blue-100 sticky top-[72px] z-40">
+                <h2 class="text-xl font-bold text-blue-800">Đang làm bài thi...</h2>
+                <div class="font-medium text-gray-600">Tổng số: <span id="total-q"
+                        class="text-blue-600 font-bold">200</span> câu</div>
+            </div>
+
+            <div id="questions-container" class="space-y-6">
+                <!-- Danh sách câu hỏi render ở đây -->
+            </div>
+
+            <div class="mt-8 text-center bg-white p-6 rounded-xl shadow-sm border">
+                <button onclick="app.submitQuiz()"
+                    class="bg-blue-600 hover:bg-blue-700 text-white text-lg font-bold py-3 px-12 rounded-full transition duration-200 shadow-lg hover:shadow-xl transform hover:-translate-y-1">
+                    NỘP BÀI VÀ CHẤM ĐIỂM
+                </button>
+            </div>
+        </div>
+
+        <!-- View: Results -->
+        <div id="view-results" class="hidden-view fade-in">
+            <div class="bg-white shadow-lg rounded-xl p-8 mb-6 border-t-4 border-green-500 text-center">
+                <h2 class="text-3xl font-bold text-gray-800 mb-2">Kết Quả Bài Làm</h2>
+                <div class="text-6xl font-black text-blue-600 my-4" id="score-display">0/200</div>
+                <p class="text-gray-600 mb-6 font-medium text-lg" id="score-message"></p>
+                <button onclick="app.goDashboard()"
+                    class="bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2 px-6 rounded-lg transition duration-200">
+                    Trở về Dashboard
+                </button>
+            </div>
+
+            <h3 class="text-xl font-bold text-gray-800 mb-4 pl-2 border-l-4 border-blue-500">Chi tiết đáp án & Giải
+                thích</h3>
+            <div id="review-container" class="space-y-6">
+                <!-- Chi tiết đúng sai render ở đây -->
+            </div>
+            <div class="mt-8 text-center">
+                <button onclick="app.goDashboard()"
+                    class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg shadow-md transition duration-200">
+                    Hoàn tất xem lại
+                </button>
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="bg-gray-800 text-gray-400 py-4 text-center text-sm mt-auto">
+        <p>Hệ thống ôn tập học phần Lịch sử Đảng Cộng sản Việt Nam &copy; 2026</p>
+    </footer>
+
+    <!-- JAVASCRIPT & DỮ LIỆU CÂU HỎI -->
+    <script>
+        // ==========================================
+        // DỮ LIỆU 50 CÂU HỎI (Mảng Object / JSON)
+        // ==========================================
+        const questionsData = [
+            // ----- 25 CÂU CĐR 1: Bối cảnh lịch sử và Nhiệm vụ -----
+            {
+                id: 1,
+                cdr: 1,
+                question: "Vào cuối thế kỷ XIX, sự biến đổi nào của Chủ nghĩa tư bản đã dẫn đến việc đẩy mạnh xâm lược các nước thuộc địa?",
+                options: ["Chuyển từ tự do cạnh tranh sang giai đoạn đế quốc chủ nghĩa (độc quyền)", "Phát minh ra máy hơi nước", "Cách mạng công nghiệp lần thứ 2 hoàn thành", "Sự ra đời của giai cấp công nhân"],
+                answer: 0,
+                explanation: "CNTB chuyển từ tự do cạnh tranh sang đế quốc chủ nghĩa khiến nhu cầu về nhiên liệu và thị trường tiêu thụ tăng cao, dẫn đến xâm lược thuộc địa."
+            },
+            {
+                id: 2,
+                cdr: 1,
+                question: "Sự kiện lịch sử thế giới nào đã thức tỉnh phong trào giải phóng dân tộc ở các nước châu Á và được xem là cuộc cách mạng 'triệt để' nhất?",
+                options: ["Công xã Paris 1871", "Cách mạng Tháng Mười Nga 1917", "Cách mạng tư sản Pháp", "Chiến tranh thế giới thứ nhất"],
+                answer: 1,
+                explanation: "CM Tháng Mười Nga (1917) được đánh giá là cuộc CM triệt để vì đã giải quyết được vấn đề của nhân dân, thức tỉnh các dân tộc châu Á."
+            },
+            {
+                id: 3,
+                cdr: 1,
+                question: "Mục tiêu thành lập của Quốc tế Cộng sản (Quốc tế 3) vào tháng 3/1919 do Lê-nin sáng lập là gì?",
+                options: ["Phát triển kinh tế các nước châu Âu", "Khai hóa văn minh cho các nước thuộc địa", "Đóng vai trò bộ tham mưu, tổ chức và lãnh đạo phong trào CM vô sản và giải phóng dân tộc", "Liên minh các nước tư bản chống lại phong kiến"],
+                answer: 2,
+                explanation: "Quốc tế 3 được thành lập để đóng vai trò như bộ tham mưu chiến đấu, tổ chức và lãnh đạo phong trào CMVS và giải phóng dân tộc."
+            },
+            {
+                id: 4,
+                cdr: 1,
+                question: "Xã hội Việt Nam dưới ách thống trị của thực dân Pháp có tính chất là gì?",
+                options: ["Xã hội phong kiến thuần túy", "Xã hội thuộc địa, nửa phong kiến", "Xã hội tư bản chủ nghĩa", "Xã hội chiếm hữu nô lệ"],
+                answer: 1,
+                explanation: "Sau các hiệp ước đầu hàng của triều Nguyễn, VN từ xã hội phong kiến thuần túy chuyển thành xã hội thuộc địa, nửa phong kiến."
+            },
+            {
+                id: 5,
+                cdr: 1,
+                question: "Chính sách cai trị thâm độc của thực dân Pháp về mặt chính trị đối với Việt Nam là gì?",
+                options: ["Đồng hóa văn hóa", "Chia để trị (chia nước ta thành Bắc, Trung, Nam kỳ)", "Thiết lập nền dân chủ", "Trao quyền tự trị cho người bản xứ"],
+                answer: 1,
+                explanation: "Pháp chia VN thành 3 kỳ nhằm chia rẽ người dân, giảm tinh thần đoàn kết, gây lục đục nội bộ để dễ bề cai trị."
+            },
+            {
+                id: 6,
+                cdr: 1,
+                question: "Về mặt văn hóa - xã hội, chính sách 'ngu dân' của thực dân Pháp thể hiện rõ nhất qua hành động nào?",
+                options: ["Lập nhiều nhà tù hơn trường học, dùng rượu cồn, thuốc phiện để đầu độc", "Xóa bỏ các phong tục tập quán cổ hủ", "Cho phép tự do báo chí", "Phổ cập giáo dục tiểu học bằng tiếng Pháp"],
+                answer: 0,
+                explanation: "Pháp tuyên truyền 'khai hóa văn minh' nhưng thực chất là lập nhà tù nhiều hơn trường học (prison > school) và dùng rượu cồn, thuốc phiện để đầu độc."
+            },
+            {
+                id: 7,
+                cdr: 1,
+                question: "Đặc điểm của nền kinh tế Việt Nam dưới thời kỳ khai thác thuộc địa của Pháp là gì?",
+                options: ["Phát triển mạnh mẽ công nghiệp nặng", "Trở thành nền kinh tế tư bản chủ nghĩa độc lập", "Là nền kinh tế nông nghiệp lạc hậu, phụ thuộc vào kinh tế Pháp", "Kinh tế thị trường định hướng tư bản"],
+                answer: 2,
+                explanation: "Pháp du nhập phương thức sản xuất TBCN nhưng duy trì quan hệ phong kiến lạc hậu, kìm hãm kinh tế VN thành nền nông nghiệp lạc hậu, phụ thuộc."
+            },
+            {
+                id: 8,
+                cdr: 1,
+                question: "Giai cấp nào ở Việt Nam có số lượng đông nhất và chịu nhiều tầng áp bức bóc lột nhất dưới thời Pháp thuộc?",
+                options: ["Giai cấp công nhân", "Tầng lớp tiểu tư sản", "Giai cấp tư sản", "Giai cấp nông dân"],
+                answer: 3,
+                explanation: "Nông dân có số lượng đông nhất, bị áp bức nặng nề nhất nên có tinh thần đấu tranh kiên cường và bất khuất."
+            },
+            {
+                id: 9,
+                cdr: 1,
+                question: "Giai cấp công nhân Việt Nam xuất thân chủ yếu từ đâu?",
+                options: ["Những người buôn bán nhỏ bị phá sản", "Nông dân nghèo bị mất ruộng đất phải đi làm thuê", "Thợ thủ công thất nghiệp", "Tầng lớp trí thức nghèo"],
+                answer: 1,
+                explanation: "Do các cuộc khai thác thuộc địa của Pháp, nông dân mất đất phải đi làm thuê tại các hầm mỏ, đồn điền, xí nghiệp và trở thành công nhân."
+            },
+            {
+                id: 10,
+                cdr: 1,
+                question: "Theo tài liệu, giai cấp nào ở Việt Nam vươn lên trở thành lực lượng có năng lực lãnh đạo cách mạng triệt để nhất?",
+                options: ["Giai cấp tư sản", "Giai cấp nông dân", "Giai cấp công nhân", "Tầng lớp tiểu tư sản"],
+                answer: 2,
+                explanation: "Giai cấp công nhân chuyển từ đấu tranh 'tự phát' sang 'tự giác', vươn lên trở thành giai cấp có năng lực lãnh đạo cách mạng (triệt để, đoàn kết)."
+            },
+            {
+                id: 11,
+                cdr: 1,
+                question: "Giai cấp tư sản Việt Nam phân hóa thành hai bộ phận nào?",
+                options: ["Tư sản mại bản và tư sản công nghiệp", "Tư sản dân tộc và tư sản nông nghiệp", "Tư sản mại bản và tư sản dân tộc", "Tư sản thương nghiệp và tư sản công nghiệp"],
+                answer: 2,
+                explanation: "Giai cấp tư sản chia thành tư sản mại bản (gắn lợi ích với tư bản Pháp) và tư sản dân tộc (bị chèn ép, kinh tế yếu)."
+            },
+            {
+                id: 12,
+                cdr: 1,
+                question: "Vì sao giai cấp tư sản dân tộc không có khả năng tập hợp giai tầng để lãnh đạo cách mạng Việt Nam?",
+                options: ["Vì họ có số lượng quá ít", "Vì họ không có tinh thần yêu nước", "Vì họ bị thực dân chèn ép, kìm hãm nên kinh tế rất yếu", "Vì họ thỏa hiệp hoàn toàn với đế quốc"],
+                answer: 2,
+                explanation: "Tư sản dân tộc bị thực dân chèn ép nên kinh tế yếu, đồng thời không bị áp bức nặng nề như công nông nên chưa đủ kiên cường để lãnh đạo."
+            },
+            {
+                id: 13,
+                cdr: 1,
+                question: "Đặc điểm chính trị của tầng lớp tiểu tư sản (trí thức, sinh viên, viên chức) dưới thời Pháp thuộc là gì?",
+                options: ["Nhạy cảm về chính trị, có tinh thần dân tộc nhưng bản chất không kiên định", "Kiên định lập trường cách mạng vô sản", "Phản đối mọi hình thức đấu tranh", "Gắn bó chặt chẽ quyền lợi với đế quốc Pháp"],
+                answer: 0,
+                explanation: "Tiểu tư sản bị chèn ép, có tinh thần dân tộc và nhạy cảm chính trị, nhưng do bản chất không kiên định nên không thể lãnh đạo cách mạng."
+            },
+            {
+                id: 14,
+                cdr: 1,
+                question: "Hai mâu thuẫn cơ bản nhất trong xã hội Việt Nam thuộc địa nửa phong kiến là gì?",
+                options: ["Công nhân >< Tư sản và Nông dân >< Địa chủ", "Toàn thể dân tộc VN >< Thực dân Pháp và Nông dân >< Địa chủ phong kiến", "Tư sản dân tộc >< Tư bản Pháp và Nông dân >< Địa chủ phong kiến", "Nhân dân VN >< Thực dân Pháp và Công nhân >< Tư sản"],
+                answer: 1,
+                explanation: "Hai mâu thuẫn lớn là: (1) Toàn dân tộc VN >< TD Pháp; (2) Nông dân >< Địa chủ phong kiến."
+            },
+            {
+                id: 15,
+                cdr: 1,
+                question: "Trong hai mâu thuẫn cơ bản của xã hội VN, mâu thuẫn nào được xác định là vấn đề cốt lõi cần ưu tiên giải quyết hàng đầu?",
+                options: ["Mâu thuẫn giữa Công nhân và Tư bản Pháp", "Mâu thuẫn giữa Nông dân và Địa chủ phong kiến", "Mâu thuẫn giữa Toàn thể dân tộc VN và Thực dân Pháp", "Mâu thuẫn giữa Tư sản mại bản và Tư sản dân tộc"],
+                answer: 2,
+                explanation: "Mâu thuẫn dân tộc tác động đến toàn bộ người dân, nếu không giải quyết thì không thể độc lập để giải quyết triệt để vấn đề giai cấp bên trong."
+            },
+            {
+                id: 16,
+                cdr: 1,
+                question: "Thực tiễn lịch sử VN thuộc địa đặt ra hai yêu cầu thiết yếu là gì?",
+                options: ["Đánh đuổi TD Pháp giành độc lập và Xóa bỏ phong kiến giành ruộng đất", "Phát triển công nghiệp nặng và Tự do thương mại", "Đòi quyền tự trị và Xóa bỏ thuế khóa", "Xây dựng nền văn hóa mới và Phát triển giáo dục"],
+                answer: 0,
+                explanation: "Yêu cầu đặt ra: Đánh đuổi TD Pháp, GPDT (độc lập tự do) và Xóa bỏ chế độ phong kiến, giành quyền dân chủ (ruộng đất)."
+            },
+            {
+                id: 17,
+                cdr: 1,
+                question: "Nhiệm vụ nào được xem là 'nhiệm vụ hàng đầu, quan trọng nhất' của cách mạng Việt Nam?",
+                options: ["Chống phong kiến, giành ruộng đất", "Chống tư sản, bảo vệ công nhân", "Chống đế quốc, giải phóng dân tộc", "Cải cách văn hóa, nâng cao dân trí"],
+                answer: 2,
+                explanation: "Theo phân tích mâu thuẫn, Chống đế quốc, GPDT luôn được đặt lên hàng đầu và quan trọng nhất."
+            },
+            {
+                id: 18,
+                cdr: 1,
+                question: "Điểm chung của tất cả các giai cấp, tầng lớp người Việt Nam (nông dân, công nhân, tư sản, tiểu tư sản...) dưới thời Pháp thuộc là gì?",
+                options: ["Đều có tiềm lực kinh tế mạnh", "Đều theo hệ tư tưởng vô sản", "Đều mang thân phận là người mất nước", "Đều được Pháp ưu đãi về giáo dục"],
+                answer: 2,
+                explanation: "Dù khác nhau về vị trí kinh tế, điểm chung lớn nhất của họ là đều mang thân phận mất nước, chịu cảnh áp bức."
+            },
+            {
+                id: 19,
+                cdr: 1,
+                question: "Vì sao cách mạng vô sản của Công xã Paris được đánh giá là 'không triệt để'?",
+                options: ["Vì nó bị dập tắt quá nhanh", "Vì nó không giải quyết được các vấn đề cốt lõi của người dân", "Vì nó không có vũ khí hiện đại", "Vì nó chỉ nổ ra ở nông thôn"],
+                answer: 1,
+                explanation: "Tài liệu ghi rõ Công xã Paris là CMVS đầu tiên nhưng 'không đến nơi' và 'không triệt để' vì không giải quyết được các vấn đề của người dân."
+            },
+            {
+                id: 20,
+                cdr: 1,
+                question: "Tầng lớp Sĩ phu phong kiến yêu nước cuối thế kỷ XIX, đầu thế kỷ XX đã có sự chuyển biến tư tưởng như thế nào?",
+                options: ["Từ bỏ đấu tranh, hợp tác với Pháp", "Dần chuyển hướng tư tưởng sang dân chủ tư sản hoặc vô sản", "Kiên định bảo vệ chế độ phong kiến quân chủ", "Chuyển sang làm tư sản mại bản"],
+                answer: 1,
+                explanation: "Mặc dù hệ tư tưởng phong kiến lỗi thời, sĩ phu yêu nước vẫn khởi xướng đấu tranh và sau đó dần chuyển hướng sang dân chủ tư sản hoặc vô sản."
+            },
+            {
+                id: 21,
+                cdr: 1,
+                question: "Quá trình xâm lược và bình định của thực dân Pháp tại Việt Nam diễn ra chủ yếu trong khoảng thời gian nào?",
+                options: ["1858 - 1884 (Chinh phục) và 1885 - 1896 (Bình định)", "1900 - 1914", "1919 - 1929", "1802 - 1858"],
+                answer: 0,
+                explanation: "Pháp xâm lược (1858), Chinh phục (1858-1884), Bình định (1885-1896), sau đó mới Khai thác thuộc địa."
+            },
+            {
+                id: 22,
+                cdr: 1,
+                question: "Lực lượng nào đóng vai trò nòng cốt tham gia vào các phong trào yêu nước theo khuynh hướng phong kiến (Cần Vương, Yên Thế)?",
+                options: ["Công nhân", "Nông dân", "Tiểu tư sản", "Tư sản dân tộc"],
+                answer: 1,
+                explanation: "Lực lượng chính trong phong trào yêu nước khuynh hướng phong kiến XIX là nông dân."
+            },
+            {
+                id: 23,
+                cdr: 1,
+                question: "Trong chính sách kinh tế của thực dân Pháp, tại sao chúng lại hạn chế phát triển công nghiệp nặng ở Việt Nam?",
+                options: ["Để bảo vệ môi trường", "Để kìm hãm sự phát triển kinh tế (hinder economic growth), buộc VN phải phụ thuộc vào Pháp", "Vì Việt Nam không có tài nguyên", "Vì thiếu nhân công"],
+                answer: 1,
+                explanation: "Pháp độc quyền, chiếm đóng nhằm kìm hãm sự phát triển kinh tế, dẫn đến VN phải phụ thuộc hoàn toàn vào kinh tế Pháp."
+            },
+            {
+                id: 24,
+                cdr: 1,
+                question: "Việc Bác Hồ nhận ra khẩu hiệu 'Tự do, bình đẳng, bác ái' ở Pháp khác xa thực tế ở Việt Nam đã thúc đẩy Người làm gì?",
+                options: ["Chấp nhận hiện thực", "Viết thư phản đối gửi Toàn quyền", "Quyết định sang Pháp để tìm hiểu sự thật đằng sau khẩu hiệu đó", "Lập đảng tư sản"],
+                answer: 2,
+                explanation: "Bác thấy khẩu hiệu bên Pháp khác với thực tế VN nên quyết định sang tận Pháp để tìm hiểu sự thật."
+            },
+            {
+                id: 25,
+                cdr: 1,
+                question: "Văn kiện nào đã giúp Bác Hồ khẳng định con đường cứu nước đúng đắn và triệt để cho dân tộc Việt Nam?",
+                options: ["Tuyên ngôn nhân quyền và dân quyền của Pháp", "Luận cương của Lênin về vấn đề dân tộc và thuộc địa (1920)", "Cương lĩnh chính trị của Đảng Xã hội Pháp", "Thư tín quốc tế"],
+                answer: 1,
+                explanation: "Bác xác định Luận cương của Lênin 1920 + CM Tháng 10 Nga là con đường đúng đắn, triệt để cứu nước vì phù hợp với điều kiện VN."
+            },
+
+            // ----- 25 CÂU CĐR 2: Nguyên nhân thất bại phong trào PK & TS -----
+            {
+                id: 26,
+                cdr: 2,
+                question: "Nguyên nhân đầu tiên và quan trọng nhất dẫn đến sự thất bại của các phong trào yêu nước cuối thế kỷ XIX, đầu thế kỷ XX là gì?",
+                options: ["Thiếu vũ khí hiện đại", "Thiếu đường lối chính trị đúng đắn", "Thiếu sự ủng hộ của quốc tế", "Pháp quá mạnh"],
+                answer: 1,
+                explanation: "Nguyên nhân thứ nhất là do thiếu điều/đường lối chính trị đúng đắn (cả khuynh hướng PK và TS đều bế tắc)."
+            },
+            {
+                id: 27,
+                cdr: 2,
+                question: "Tại sao hệ tư tưởng phong kiến tỏ ra lỗi thời trước nhiệm vụ lịch sử mới của dân tộc?",
+                options: ["Vì nó không có quân đội mạnh", "Vì nông dân đổ máu nhưng quyền lợi lại dành cho giai cấp phong kiến, không giải quyết được vấn đề cơ bản cho nông dân", "Vì các sĩ phu không biết đánh giặc", "Vì tư tưởng này du nhập từ phương Tây"],
+                answer: 1,
+                explanation: "Kêu gọi nông dân nhưng quyền lợi lại cho giai cấp phong kiến, không giải quyết được ruộng đất -> tư tưởng phong kiến tỏ ra lỗi thời."
+            },
+            {
+                id: 28,
+                cdr: 2,
+                question: "Phong trào Cần Vương và khởi nghĩa Yên Thế là những đại diện tiêu biểu cho khuynh hướng đấu tranh nào?",
+                options: ["Khuynh hướng vô sản", "Khuynh hướng dân chủ tư sản", "Khuynh hướng phong kiến", "Khuynh hướng xã hội chủ nghĩa"],
+                answer: 2,
+                explanation: "Cần Vương (Tôn Thất Thuyết, vua Hàm Nghi) và Yên Thế (Hoàng Hoa Thám) đấu tranh dựa trên hệ tư tưởng vũ khí của phong kiến."
+            },
+            {
+                id: 29,
+                cdr: 2,
+                question: "Nhà yêu nước Phan Bội Châu chủ trương cứu nước theo phương pháp nào?",
+                options: ["Bạo động vũ trang", "Cải cách, bất bạo động", "Ngoại giao hòa bình", "Đấu tranh nghị trường"],
+                answer: 0,
+                explanation: "Phan Bội Châu đại diện cho khuynh hướng bạo động vũ trang (cầu viện Nhật Bản)."
+            },
+            {
+                id: 30,
+                cdr: 2,
+                question: "Nhiệm vụ ưu tiên hàng đầu trong tư tưởng cứu nước của Phan Bội Châu là gì?",
+                options: ["Nâng cao dân trí", "Đánh đổ phong kiến, cải cách xã hội", "Giải phóng dân tộc, đánh đuổi Pháp giành độc lập trước", "Xin Pháp ban hành hiến pháp"],
+                answer: 2,
+                explanation: "Phan Bội Châu ưu tiên Giải phóng dân tộc, đánh Pháp giành độc lập trước rồi mới tính tiếp cải cách xây dựng chế độ."
+            },
+            {
+                id: 31,
+                cdr: 2,
+                question: "Sai lầm trong chiến lược 'cầu viện Nhật Bản' của Phan Bội Châu được ví von qua câu thành ngữ nào?",
+                options: ["Châu chấu đá xe", "Đưa hổ cửa trước, rước beo cửa sau", "Gậy ông đập lưng ông", "Thả hổ về rừng"],
+                answer: 1,
+                explanation: "Việc dựa vào đế quốc này (Nhật) đánh đế quốc kia (Pháp) bị nhận xét là hành động 'đưa hổ cửa trước, rước beo cửa sau', không tự mình làm."
+            },
+            {
+                id: 32,
+                cdr: 2,
+                question: "Chủ trương 'Khai dân trí, chấn dân khí, hậu dân sinh' là của nhà cách mạng nào?",
+                options: ["Phan Bội Châu", "Hoàng Hoa Thám", "Phan Châu Trinh", "Nguyễn Thái Học"],
+                answer: 2,
+                explanation: "Phan Châu Trinh ưu tiên Dân chủ dân quyền, nâng cao dân trí với khẩu hiệu nổi tiếng 'Khai dân trí, chấn dân khí, hậu dân sinh'."
+            },
+            {
+                id: 33,
+                cdr: 2,
+                question: "Nhà yêu nước Phan Châu Trinh đấu tranh theo phương pháp nào?",
+                options: ["Bạo động vũ trang", "Ám sát cá nhân", "Cải cách, bất bạo động", "Khởi nghĩa nông dân"],
+                answer: 2,
+                explanation: "Phan Châu Trinh theo khuynh hướng cải cách, bất bạo động."
+            },
+            {
+                id: 34,
+                cdr: 2,
+                question: "Hạn chế lớn nhất trong phương pháp đấu tranh của Phan Châu Trinh là gì?",
+                options: ["Gây tổn thất lớn về lực lượng", "Dựa dẫm vào quân đội Nhật", "Chủ trương công khai yêu cầu Pháp cải cách dân chủ (xin giặc rủ lòng thương)", "Quá nhấn mạnh vào bạo lực"],
+                answer: 2,
+                explanation: "Phương pháp của ông là công khai yêu cầu Pháp cải cách, bị xem là ảo tưởng bản chất thực dân, giống như 'xin giặc rủ lòng thương'."
+            },
+            {
+                id: 35,
+                cdr: 2,
+                question: "Tổ chức Việt Nam Quốc dân Đảng do ai lãnh đạo và thuộc khuynh hướng chính trị nào?",
+                options: ["Nguyễn Ái Quốc - Vô sản", "Nguyễn Thái Học - Dân chủ tư sản", "Phan Châu Trinh - Cải cách tư sản", "Tôn Thất Thuyết - Phong kiến"],
+                answer: 1,
+                explanation: "VNQDĐ do Nguyễn Thái Học lãnh đạo, tiếp thu và ảnh hưởng của khuynh hướng dân chủ tư sản."
+            },
+            {
+                id: 36,
+                cdr: 2,
+                question: "Nguyên nhân thứ hai (sau đường lối) khiến các phong trào yêu nước đầu thế kỷ XX thất bại là gì?",
+                options: ["Do nông dân không chịu tham gia", "Do thiếu tiền bạc", "Chưa xây dựng được một tổ chức cách mạng tiên phong, vững mạnh", "Do bị các nước láng giềng phản bội"],
+                answer: 2,
+                explanation: "Thứ hai, chưa có tổ chức vững mạnh: chưa xây dựng được tổ chức nòng cốt và gắn kết để lãnh đạo toàn quốc."
+            },
+            {
+                id: 37,
+                cdr: 2,
+                question: "Nguyên nhân thứ ba dẫn đến thất bại của phong trào yêu nước là gì?",
+                options: ["Chưa xác định được phương pháp đấu tranh thích hợp", "Đảng viên bỏ trốn", "Vũ khí quá thô sơ", "Thời tiết không thuận lợi"],
+                answer: 0,
+                explanation: "Thứ ba, chưa xác định được phương pháp đấu tranh thích hợp để đối phó với một kẻ thù xảo quyệt và có sức mạnh quân sự vượt trội."
+            },
+            {
+                id: 38,
+                cdr: 2,
+                question: "Điểm yếu cốt lõi trong nhận thức của cả Phan Bội Châu và Phan Châu Trinh là gì?",
+                options: ["Không có tinh thần yêu nước", "Chỉ quan tâm lợi ích cá nhân", "Không thấy rõ bản chất tàn bạo, xảo quyệt của chủ nghĩa thực dân, đế quốc", "Coi thường sức mạnh của nông dân"],
+                answer: 2,
+                explanation: "Phan Bội Châu nhờ Nhật giúp (không thấy bản chất đế quốc của Nhật), Phan Châu Trinh xin Pháp cải cách (không thấy bản chất thực dân của Pháp)."
+            },
+            {
+                id: 39,
+                cdr: 2,
+                question: "Mục tiêu 'Chấn dân khí' của Phan Châu Trinh bao gồm những hoạt động thực tiễn nào?",
+                options: ["Lập đội quân tóc dài", "Vận động cắt tóc ngắn, mặc áo ngắn, bỏ rượu chè, cờ bạc, mê tín", "Sản xuất vũ khí bí mật", "Đưa thanh niên sang Nhật du học"],
+                answer: 1,
+                explanation: "Chấn dân khí: chấn chỉnh tinh thần, nếp sống văn minh như cắt tóc ngắn, mặc áo ngắn, tránh cờ bạc rượu chè."
+            },
+            {
+                id: 40,
+                cdr: 2,
+                question: "Ý nghĩa lịch sử quan trọng nhất của các phong trào yêu nước tuy thất bại nhưng để lại là gì?",
+                options: ["Làm cho thực dân Pháp sợ hãi và rút quân", "Giành được độc lập một phần", "Tiếp nối truyền thống yêu nước, chứng minh sự bế tắc và đặt ra yêu cầu phải có đường lối mới", "Phát triển mạnh mẽ nền kinh tế tư bản"],
+                answer: 2,
+                explanation: "Ý nghĩa: Tiếp nối truyền thống yêu nước bất khuất, sự bế tắc đặt ra yêu cầu bức thiết cần có một tổ chức tiên phong mang đường lối đúng đắn."
+            },
+            {
+                id: 41,
+                cdr: 2,
+                question: "Tại sao giai đoạn đầu thế kỷ XX, khuynh hướng tư sản ở Việt Nam lại do tầng lớp 'sĩ phu, tiểu tư sản trí thức' khởi xướng thay vì chính giai cấp tư sản?",
+                options: ["Vì giai cấp tư sản đã bị Pháp tiêu diệt hết", "Vì giai đoạn này giai cấp tư sản và tiểu tư sản chưa ra đời đầy đủ, chưa tiếp thu được", "Vì tư sản Việt Nam không quan tâm đến chính trị", "Vì sĩ phu phong kiến bị cấm hoạt động"],
+                answer: 1,
+                explanation: "Giai đoạn đầu giai cấp TS và tTS chưa ra đời, nên đa số chưa tiếp thu được, chính tầng lớp tiểu phu/trí thức triều Nguyễn tiếp thu và khởi xướng."
+            },
+            {
+                id: 42,
+                cdr: 2,
+                question: "Sự bế tắc của các phong trào yêu nước theo khuynh hướng phong kiến và tư sản chứng tỏ điều gì về mặt năng lực giai cấp?",
+                options: ["Giai cấp phong kiến và tư sản không đủ khả năng lãnh đạo cách mạng Việt Nam thành công", "Giai cấp nông dân không muốn đấu tranh", "Giai cấp công nhân đã từ bỏ cách mạng", "Thực dân Pháp không thể bị đánh bại"],
+                answer: 0,
+                explanation: "Sự bế tắc chứng tỏ hệ tư tưởng PK lỗi thời, TS yếu kém, cả hai giai cấp này không đủ khả năng lãnh đạo cách mạng đi đến thắng lợi."
+            },
+            {
+                id: 43,
+                cdr: 2,
+                question: "Phan Bội Châu cho rằng để cứu nước, trước hết cần dựa vào nguồn lực nào?",
+                options: ["Phát huy nội lực, tự lực tự cường", "Ngoại viện (cầu viện Nhật Bản)", "Sức mạnh của giai cấp công nhân", "Liên minh công - nông"],
+                answer: 1,
+                explanation: "Ông chủ trương ngoại viện (cầu viện Nhật) để đánh Pháp."
+            },
+            {
+                id: 44,
+                cdr: 2,
+                question: "Việc 'mở nhiều trường, nâng cao hiểu biết người dân' thuộc nội dung nào trong chủ trương của Phan Châu Trinh?",
+                options: ["Chấn dân khí", "Hậu dân sinh", "Khai dân trí", "Bạo động vũ trang"],
+                answer: 2,
+                explanation: "Khai dân trí: mở nhiều trường, nâng cao hiểu biết người dân."
+            },
+            {
+                id: 45,
+                cdr: 2,
+                question: "Nhiệm vụ ưu tiên hàng đầu của Phan Châu Trinh khác với Phan Bội Châu ở điểm nào?",
+                options: ["Ưu tiên Giải phóng dân tộc thay vì Cải cách", "Ưu tiên Dân chủ, dân quyền (đánh đổ phong kiến hủ bại trước) thay vì Giải phóng dân tộc", "Ưu tiên hợp tác với Nhật Bản", "Ưu tiên xây dựng quân đội chính quy"],
+                answer: 1,
+                explanation: "Phan Bội Châu ưu tiên GPDT, Phan Châu Trinh ưu tiên Dân chủ, dân quyền (chống phong kiến hủ bại, nâng dân trí trước)."
+            },
+            {
+                id: 46,
+                cdr: 2,
+                question: "Khởi nghĩa Yên Thế kéo dài gần 30 năm nhưng cuối cùng vẫn thất bại. Nguyên nhân cốt lõi do hệ tư tưởng của người lãnh đạo là gì?",
+                options: ["Hệ tư tưởng phong kiến đã lỗi thời trước nhiệm vụ mới", "Hệ tư tưởng tư sản quá non yếu", "Hệ tư tưởng vô sản chưa thâm nhập sâu", "Hệ tư tưởng tôn giáo cực đoan"],
+                answer: 0,
+                explanation: "Yên Thế là khởi nghĩa nông dân nhưng vẫn chịu ảnh hưởng của hệ tư tưởng phong kiến, vốn đã lỗi thời và bế tắc."
+            },
+            {
+                id: 47,
+                cdr: 2,
+                question: "Hoạt động 'Chăm lo vấn đề sinh sống của người dân' của Phan Châu Trinh gọi là gì?",
+                options: ["Khai dân trí", "Chấn dân khí", "Hậu dân sinh", "Phát triển kinh tế"],
+                answer: 2,
+                explanation: "Hậu dân sinh: vấn đề sinh sống của người dân."
+            },
+            {
+                id: 48,
+                cdr: 2,
+                question: "Lực lượng chủ yếu tham gia khởi nghĩa Yên Thế do Hoàng Hoa Thám lãnh đạo là ai?",
+                options: ["Công nhân hầm mỏ", "Sĩ phu yêu nước", "Nông dân", "Binh lính ngụy"],
+                answer: 2,
+                explanation: "Khởi nghĩa Yên Thế là phong trào tự vệ của nông dân."
+            },
+            {
+                id: 49,
+                cdr: 2,
+                question: "Điều kiện cần thiết nhất mà lịch sử Việt Nam đòi hỏi sau khi các phong trào yêu nước đầu thế kỷ XX thất bại là gì?",
+                options: ["Một tổ chức cách mạng tiên phong mang đường lối cứu nước đúng đắn", "Nhiều vũ khí hiện đại hơn từ phương Tây", "Sự nhượng bộ của thực dân Pháp", "Một vị vua anh minh lãnh đạo"],
+                answer: 0,
+                explanation: "Sự bế tắc đặt ra yêu cầu bức thiết: cần một tổ chức cách mạng tiên phong, mang đường lối cứu nước đúng đắn (lót đường cho sự ra đời của Đảng CS)."
+            },
+            {
+                id: 50,
+                cdr: 2,
+                question: "Mặc dù có hạn chế, các phong trào đấu tranh của Phan Bội Châu, Phan Châu Trinh đều đóng vai trò gì đối với phong trào giải phóng dân tộc sau này?",
+                options: ["Tạo điều kiện cho tư bản Pháp bóc lột nhiều hơn", "Làm suy yếu tinh thần yêu nước của nhân dân", "Góp phần thức tỉnh dân tộc, chuẩn bị những tiền đề nhất định cho sự xuất hiện con đường cứu nước mới", "Tiêu diệt hoàn toàn chế độ phong kiến"],
+                answer: 2,
+                explanation: "Các phong trào này tiếp nối truyền thống yêu nước, thức tỉnh dân tộc, dọn đường cho NAQ tìm ra chân lý và hình thành tổ chức Đảng sau này."
+            },
+            // ----- 25 CÂU CĐR 3: Vai trò của Nguyễn Ái Quốc -----
+            {
+                id: 51,
+                cdr: 3,
+                question: "Sự kiện nào đánh dấu bước chuyển biến tư tưởng của Nguyễn Ái Quốc từ chủ nghĩa yêu nước đến chủ nghĩa Mác - Lênin?",
+                options: ["Ra đi tìm đường cứu nước năm 1911", "Đọc Sơ thảo luận cương của V.I. Lênin (1920) và gia nhập Quốc tế Cộng sản", "Thành lập Hội Việt Nam Cách mạng Thanh niên", "Viết tác phẩm Đường Kách mệnh"],
+                answer: 1,
+                explanation: "Việc đọc 'Sơ thảo lần thứ nhất những luận cương...' của Lênin và tham gia Đảng XH Pháp, QT Cộng sản đánh dấu bước chuyển biến tư tưởng, tìm ra con đường CM vô sản."
+            },
+            {
+                id: 52,
+                cdr: 3,
+                question: "Nguyễn Ái Quốc đã sáng lập tờ báo nào để thức tỉnh nhân dân bị áp bức và xác định rõ kẻ thù?",
+                options: ["Thanh niên", "Người cùng khổ (Le Paria)", "Nhân đạo", "Đời sống công nhân"],
+                answer: 1,
+                explanation: "Người sáng lập tờ báo Người cùng khổ (Le Paria) và viết bài cho các báo khác để tố cáo tội ác thực dân, thức tỉnh nhân dân."
+            },
+            {
+                id: 53,
+                cdr: 3,
+                question: "Qua các hoạt động chuẩn bị về tư tưởng, Nguyễn Ái Quốc khẳng định tính chất của cách mạng Việt Nam là gì?",
+                options: ["Cách mạng tư sản dân quyền", "Cách mạng giải phóng dân tộc mở đường tiến lên chủ nghĩa xã hội", "Cách mạng điền địa", "Cách mạng dân chủ tư sản kiểu mới"],
+                answer: 1,
+                explanation: "Bác khẳng định tính chất của CMVN là cách mạng GPDT mở đường tiến lên CNXH, hai cuộc cách mạng này có quan hệ mật thiết với nhau."
+            },
+            {
+                id: 54,
+                cdr: 3,
+                question: "Điểm khác biệt và sáng tạo của Nguyễn Ái Quốc so với quan điểm của Quốc tế Cộng sản về phong trào giải phóng dân tộc ở thuộc địa là gì?",
+                options: ["Cách mạng thuộc địa hoàn toàn phụ thuộc vào cách mạng ở chính quốc", "Cách mạng thuộc địa KHÔNG PHẢI CHỜ ĐỢI mà có thể CHỦ ĐỘNG nổ ra và giành thắng lợi trước", "Cách mạng thuộc địa chỉ cần bạo động vũ trang", "Cách mạng thuộc địa do tư sản lãnh đạo"],
+                answer: 1,
+                explanation: "Bác phản bác tư tưởng 'ngồi chờ', khẳng định CM thuộc địa có thể chủ động nổ ra và giành thắng lợi trước CM vô sản ở chính quốc."
+            },
+            {
+                id: 55,
+                cdr: 3,
+                question: "Tại Đại hội V của Quốc tế Cộng sản, Bác Hồ đã phê bình các Đảng Cộng sản ở Châu Âu về vấn đề gì?",
+                options: ["Chưa có đường lối đấu tranh vũ trang", "Thờ ơ, làm ngơ trước vấn đề thuộc địa", "Không ủng hộ nước Nga Xô Viết", "Không xây dựng liên minh công nông"],
+                answer: 1,
+                explanation: "Bác phê bình ĐCS ở Châu Âu chưa hiểu hết sự căm phẫn của nhân dân thuộc địa và thờ ơ trước vấn đề này."
+            },
+            {
+                id: 56,
+                cdr: 3,
+                question: "Trong chiến lược xây dựng lực lượng, Nguyễn Ái Quốc xác định thành phần nào là 'gốc' của cách mạng?",
+                options: ["Tiểu tư sản và Trí thức", "Công nhân và Nông dân", "Tư sản dân tộc", "Sĩ phu yêu nước"],
+                answer: 1,
+                explanation: "Người đề ra chiến lược thu phục nông dân, xây dựng liên minh công - nông làm gốc và xây dựng khối đại đoàn kết dân tộc."
+            },
+            {
+                id: 57,
+                cdr: 3,
+                question: "Về phương pháp cách mạng, Nguyễn Ái Quốc nhấn mạnh cách mạng là sự nghiệp của lực lượng nào?",
+                options: ["Của các lãnh tụ kiệt xuất", "Của giai cấp tư sản", "Của quần chúng", "Của quân đội chính quy"],
+                answer: 2,
+                explanation: "Phương pháp CM: Cách mạng là sự nghiệp của quần chúng, cần động viên, tổ chức và lãnh đạo đông đảo quần chúng."
+            },
+            {
+                id: 58,
+                cdr: 3,
+                question: "Để chuẩn bị về mặt tổ chức, năm 1925 Nguyễn Ái Quốc đã thành lập tổ chức tiền thân nào của Đảng Cộng sản Việt Nam?",
+                options: ["Hội Việt Nam Cách mạng Thanh niên", "Tân Việt Cách mạng Đảng", "Đông Dương Cộng sản Đảng", "Mặt trận Việt Minh"],
+                answer: 0,
+                explanation: "Năm 1925, Người thành lập Hội VN Cách mạng Thanh niên, là tổ chức tiền thân của ĐCSVN."
+            },
+            {
+                id: 59,
+                cdr: 3,
+                question: "Mục đích chính của việc Người mở các Lớp huấn luyện cán bộ ở Quảng Châu (1925-1927) là gì?",
+                options: ["Đào tạo lực lượng nòng cốt cho cách mạng", "Đào tạo sĩ quan quân đội", "Dạy chữ Quốc ngữ", "Huấn luyện kỹ năng ngoại giao"],
+                answer: 0,
+                explanation: "Lớp huấn luyện cán bộ ở Quảng Châu được mở nhằm đào tạo lực lượng nòng cốt để đưa về nước hoạt động."
+            },
+            {
+                id: 60,
+                cdr: 3,
+                question: "Tác phẩm nào tập hợp các bài giảng của Nguyễn Ái Quốc, có vai trò QUAN TRỌNG NHẤT cho sự chuẩn bị mọi mặt để thành lập Đảng?",
+                options: ["Bản án chế độ thực dân Pháp", "Đường Kách mệnh", "Luận cương chính trị", "Chính cương vắn tắt"],
+                answer: 1,
+                explanation: "Xuất bản tác phẩm Đường Kách mệnh là hoạt động quan trọng nhất chuẩn bị mọi mặt về tư tưởng, chính trị, lực lượng cho sự ra đời ĐCSVN."
+            },
+            {
+                id: 61,
+                cdr: 3,
+                question: "Cuối năm 1929, sự ra đời của 3 tổ chức cộng sản ở Việt Nam tuy là bước phát triển về chất nhưng lại gây ra tình trạng gì?",
+                options: ["Bị thực dân Pháp tiêu diệt ngay lập tức", "Lực lượng và sức mạnh của cách mạng bị phân tán", "Gây chiến tranh vũ trang với nhau", "Bị Quốc tế Cộng sản khai trừ"],
+                answer: 1,
+                explanation: "Ba tổ chức ra đời làm lực lượng và sức mạnh bị phân tán, đặt ra yêu cầu cấp thiết phải hợp nhất thành một Đảng duy nhất."
+            },
+            {
+                id: 62,
+                cdr: 3,
+                question: "Tổ chức cộng sản nào được thành lập tại Bắc Kỳ vào tháng 6/1929?",
+                options: ["Đông Dương Cộng sản Liên đoàn", "An Nam Cộng sản Đảng", "Tân Việt Cách mạng Đảng", "Đông Dương Cộng sản Đảng"],
+                answer: 3,
+                explanation: "Đông Dương Cộng sản Đảng được thành lập tại Bắc Kỳ vào tháng 6/1929."
+            },
+            {
+                id: 63,
+                cdr: 3,
+                question: "Tổ chức cộng sản nào được thành lập tại Nam Kỳ vào tháng 11/1929?",
+                options: ["Đông Dương Cộng sản Đảng", "An Nam Cộng sản Đảng", "Đông Dương Cộng sản Liên đoàn", "Hội Việt Nam Cách mạng Thanh niên"],
+                answer: 1,
+                explanation: "An Nam Cộng sản Đảng được thành lập tại Nam Kỳ vào tháng 11/1929."
+            },
+            {
+                id: 64,
+                cdr: 3,
+                question: "Nguyễn Ái Quốc đã chủ động triệu tập Hội nghị hợp nhất Đảng ở đâu?",
+                options: ["Hà Nội (Việt Nam)", "Quảng Châu (Trung Quốc)", "Hương Cảng, Cửu Long (Hồng Kông)", "Paris (Pháp)"],
+                answer: 2,
+                explanation: "Bác đã rời Thái Lan về Hương Cảng, Cửu Long (Hồng Kông) để chủ động triệu tập Hội nghị hợp nhất Đảng."
+            },
+            {
+                id: 65,
+                cdr: 3,
+                question: "Nguyên tắc hợp nhất các nhóm cộng sản được Nguyễn Ái Quốc đề ra tại Hội nghị là gì?",
+                options: ["Nhóm nào đông thành viên hơn sẽ làm lãnh đạo", "Bỏ mọi thành kiến xung đột cũ, thành thật hợp tác", "Bầu cử dân chủ theo đa số", "Hoạt động độc lập nhưng liên minh quân sự"],
+                answer: 1,
+                explanation: "Nguyên tắc hợp nhất: Bỏ mọi thành kiến xung đột cũ, thành thật hợp tác để thống nhất các nhóm cộng sản ở Đông Dương."
+            },
+            {
+                id: 66,
+                cdr: 3,
+                question: "Hội nghị hợp nhất đã quyết định thống nhất tên gọi của Đảng là gì?",
+                options: ["Đảng Cộng sản Đông Dương", "Đảng Lao động Việt Nam", "Đảng Cộng sản Việt Nam", "Đảng Xã hội Việt Nam"],
+                answer: 2,
+                explanation: "Hội nghị quyết định thống nhất tên gọi là Đảng Cộng sản Việt Nam (không chọn tên Đảng CS Đông Dương theo ý QTCS)."
+            },
+            {
+                id: 67,
+                cdr: 3,
+                question: "Vì sao Nguyễn Ái Quốc KHÔNG chọn tên 'Đảng Cộng sản Đông Dương' tại Hội nghị thành lập Đảng?",
+                options: ["Vì Quốc tế Cộng sản cấm dùng tên này", "Vì Bác muốn mỗi nước (Việt, Lào, Campuchia) chỉ cần 1 Đảng để tránh bất đồng ngôn ngữ và mâu thuẫn lợi ích GPDT", "Vì thực dân Pháp sẽ dễ dàng đàn áp", "Vì chưa đủ số lượng đảng viên"],
+                answer: 1,
+                explanation: "Bác phân tích nếu gộp 3 nước sẽ khó họp, bất đồng ngôn ngữ và mâu thuẫn ưu tiên (VN ưu tiên GPDT, Lào/Campuchia ưu tiên GPGC), nên Người muốn mỗi nước 1 Đảng."
+            },
+            {
+                id: 68,
+                cdr: 3,
+                question: "Hội nghị thành lập Đảng (đầu năm 1930) đã thảo luận và thông qua văn kiện nào do Nguyễn Ái Quốc soạn thảo?",
+                options: ["Luận cương chính trị", "Chính cương và Điều lệ sơ lược", "Nghị quyết Trung ương 8", "Tuyên ngôn Độc lập"],
+                answer: 1,
+                explanation: "Văn kiện được thông qua: Thảo luận Chính cương và Điều lệ sơ lược của Đảng."
+            },
+            {
+                id: 69,
+                cdr: 3,
+                question: "Về mặt tổ chức, Hội nghị thành lập Đảng đã quyết định cử ra cơ quan nào?",
+                options: ["Ban Chấp hành Trung ương chính thức", "Ban Chấp hành Trung ương lâm thời", "Tổng bộ Việt Minh", "Ủy ban khởi nghĩa toàn quốc"],
+                answer: 1,
+                explanation: "Về mặt tổ chức: Cử ra một Ban chấp hành Trung ương lâm thời."
+            },
+            {
+                id: 70,
+                cdr: 3,
+                question: "Phản ứng của Quốc tế Cộng sản khi Nguyễn Ái Quốc đặt tên 'Đảng Cộng sản Việt Nam' và định hướng riêng cho cách mạng VN là gì?",
+                options: ["Vô cùng khen ngợi và phong tướng cho Bác", "Hỗ trợ vũ khí ngay lập tức", "Chưa hiểu rõ tư tưởng của Bác, khinh miệt và giữ Bác (1933-1941) không cho về nước", "Ra lệnh giải tán Đảng"],
+                answer: 2,
+                explanation: "Việc không làm theo QTCS khiến họ lúc bấy giờ chưa hiểu rõ tư tưởng của Bác, dẫn đến việc họ giữ Bác lại từ 1933-1941 không cho về VN."
+            },
+            {
+                id: 71,
+                cdr: 3,
+                question: "Hoạt động 'vô sản hóa' do Hội VN Cách mạng Thanh niên phát động có ý nghĩa gì trong công tác chuẩn bị thành lập Đảng?",
+                options: ["Truyền bá tư tưởng vô sản, rèn luyện cán bộ và phát triển tổ chức của giai cấp công nhân", "Kêu gọi tư sản đóng góp tiền bạc", "Tuyển mộ binh lính đánh Pháp", "Thương lượng chính trị với Pháp"],
+                answer: 0,
+                explanation: "Vô sản hóa nhằm đưa cán bộ vào hầm mỏ, xí nghiệp để truyền bá tư tưởng vô sản, rèn luyện cán bộ và phát triển phong trào công nhân."
+            },
+            {
+                id: 72,
+                cdr: 3,
+                question: "Tổ chức cộng sản nào được thành lập tại Trung Kỳ vào tháng 9/1929?",
+                options: ["Đông Dương Cộng sản Đảng", "Đông Dương Cộng sản Liên đoàn", "An Nam Cộng sản Đảng", "Việt Nam Quốc dân Đảng"],
+                answer: 1,
+                explanation: "Trung Kỳ (9/1929): Đông Dương Cộng sản Liên đoàn (từ sự phân hóa của Tân Việt Cách mạng Đảng)."
+            },
+            {
+                id: 73,
+                cdr: 3,
+                question: "Theo quan điểm của Nguyễn Ái Quốc, cách mạng giải phóng dân tộc ở thuộc địa và cách mạng vô sản ở chính quốc có mối quan hệ như thế nào?",
+                options: ["Là hai cuộc cách mạng đối lập nhau", "Thuộc địa phải hoàn toàn phục tùng chính quốc", "Có quan hệ mật thiết, như hai cánh của một con chim vì có chung một kẻ thù", "Không có bất kỳ sự liên hệ nào"],
+                answer: 2,
+                explanation: "Bác cho rằng hai cuộc cách mạng có quan hệ mật thiết, chung một kẻ thù, như hai cánh của một con chim."
+            },
+            {
+                id: 74,
+                cdr: 3,
+                question: "Trong giai đoạn chuẩn bị chính trị, Nguyễn Ái Quốc xác định lực lượng cách mạng bao gồm những ai?",
+                options: ["Chỉ có công nhân", "Thu phục nông dân, liên minh công - nông và khối đại đoàn kết toàn dân tộc", "Chỉ có trí thức và tư sản", "Tất cả địa chủ phong kiến"],
+                answer: 1,
+                explanation: "Bác đề ra chiến lược thu phục nông dân, xây dựng liên minh công - nông làm gốc, và xây dựng khối đại đoàn kết dân tộc."
+            },
+            {
+                id: 75,
+                cdr: 3,
+                question: "Thành phần tham gia Hội nghị hợp nhất Đảng (đầu năm 1930) do Nguyễn Ái Quốc chủ trì gồm những đại diện nào?",
+                options: ["1 đại diện QTCS, 2 đại diện Đông Dương CSĐ, 2 đại diện An Nam CSĐ", "Đại diện của cả 3 tổ chức cộng sản trong nước", "Chỉ có đại diện của Đông Dương Cộng sản Liên đoàn", "Đại diện của Việt Nam Quốc dân Đảng"],
+                answer: 0,
+                explanation: "Hội nghị bao gồm: 1 QTCS (Bác), 2 ĐDCSĐ, 2 ANCSĐ. (ĐDCS Liên đoàn gia nhập sau)."
+            },
+
+            // ----- 25 CÂU CĐR 4: Giá trị sự ra đời và lãnh đạo của ĐCSVN -----
+            {
+                id: 76,
+                cdr: 4,
+                question: "Giá trị quan trọng nhất về mặt lãnh đạo của sự kiện thành lập Đảng Cộng sản Việt Nam đối với dân tộc là gì?",
+                options: ["Xóa bỏ ngay lập tức ách thống trị của Pháp", "Chấm dứt hoàn toàn tình trạng khủng hoảng về lãnh đạo cách mạng kéo dài nhiều thập kỷ", "Giành được độc lập dân tộc ngay trong năm 1930", "Thống nhất được toàn bộ Đông Dương"],
+                answer: 1,
+                explanation: "Sự ra đời của Đảng đã chính thức chấm dứt tình trạng khủng hoảng về lãnh đạo cách mạng kéo dài suốt nhiều thập kỷ trước đó."
+            },
+            {
+                id: 77,
+                cdr: 4,
+                question: "Sự ra đời của Đảng gắn liền với việc ban hành Cương lĩnh chính trị đầu tiên, qua đó khẳng định dứt khoát sự lựa chọn con đường nào?",
+                options: ["Con đường dân chủ tư sản", "Con đường phong kiến kiểu mới", "Con đường cách mạng vô sản để giải phóng dân tộc", "Con đường cải cách ôn hòa"],
+                answer: 2,
+                explanation: "Cương lĩnh đầu tiên khẳng định dứt khoát sự lựa chọn con đường cách mạng vô sản để giải phóng dân tộc."
+            },
+            {
+                id: 78,
+                cdr: 4,
+                question: "Lần đầu tiên cách mạng Việt Nam có một bản Cương lĩnh chính trị vạch ra đường lối đúng đắn, nó đã phản ánh chính xác điều gì?",
+                options: ["Ý muốn chủ quan của Quốc tế Cộng sản", "Quy luật khách quan của xã hội Việt Nam lúc bấy giờ", "Sự thỏa hiệp giữa các giai cấp", "Lợi ích của giai cấp tư sản Pháp"],
+                answer: 1,
+                explanation: "Lần đầu tiên có một bản cương lĩnh chính trị vạch ra đường lối đúng đắn, phản ánh chính xác quy luật khách quan của xã hội VN."
+            },
+            {
+                id: 79,
+                cdr: 4,
+                question: "Sự ra đời của Đảng Cộng sản Việt Nam được đánh giá là sự kiện mang tính chất gì trong lịch sử dân tộc?",
+                options: ["Một bước lùi tạm thời", "Một bước ngoặt vĩ đại", "Một sự kiện bình thường", "Một cuộc cải cách văn hóa"],
+                answer: 1,
+                explanation: "Sự ra đời của Đảng trở thành bước ngoặt trong lịch sử VN, là sự chuẩn bị tất yếu đầu tiên mang tính quyết định."
+            },
+            {
+                id: 80,
+                cdr: 4,
+                question: "Theo lý luận chung của Lênin, Đảng Cộng sản là sự kết hợp của hai yếu tố nào?",
+                options: ["Chủ nghĩa Mác - Lênin và phong trào tư sản", "Chủ nghĩa Mác - Lênin và phong trào công nhân", "Phong trào yêu nước và phong trào nông dân", "Phong trào công nhân và phong trào nông dân"],
+                answer: 1,
+                explanation: "Theo Lênin, sự kết hợp nền tảng tư tưởng (CN Mác) + lực lượng nòng cốt (phong trào công nhân) là tiền đề thành lập ĐCS."
+            },
+            {
+                id: 81,
+                cdr: 4,
+                question: "Sự sáng tạo độc đáo của Hồ Chí Minh trong việc thành lập Đảng Cộng sản Việt Nam là đã kết hợp thêm yếu tố thứ ba nào?",
+                options: ["Phong trào tư sản", "Phong trào sinh viên", "Phong trào yêu nước", "Sự hỗ trợ của quân đội"],
+                answer: 2,
+                explanation: "Sự sáng tạo của HCM là kết hợp 3 yếu tố: CN Mác-Lênin, phong trào công nhân VÀ phong trào yêu nước."
+            },
+            {
+                id: 82,
+                cdr: 4,
+                question: "Vì sao Bác Hồ lại đưa 'phong trào yêu nước' trở thành một trong các yếu tố thành lập Đảng?",
+                options: ["Vì giai cấp công nhân quá yếu", "Vì phong trào yêu nước là nét đặc trưng vốn có sẵn trong giai cấp công nhân lẫn toàn bộ dân tộc VN", "Vì Quốc tế Cộng sản bắt buộc", "Vì tư sản yêu cầu chia sẻ quyền lực"],
+                answer: 1,
+                explanation: "Vì phong trào yêu nước là nét đặc trưng vốn có sẵn trong GCCN lẫn toàn bộ giai cấp dân tộc VN."
+            },
+            {
+                id: 83,
+                cdr: 4,
+                question: "Trong giai đoạn 2/1930 - 10/1930, Đảng Cộng sản Việt Nam hoạt động dưới trạng thái nào?",
+                options: ["Công khai", "Bí mật", "Bán công khai", "Lưu vong hoàn toàn"],
+                answer: 1,
+                explanation: "Theo bảng tóm tắt, giai đoạn 2/1930 - 10/1930 Đảng mang tên ĐCSVN và hoạt động Bí mật."
+            },
+            {
+                id: 84,
+                cdr: 4,
+                question: "Từ tháng 10/1930 đến tháng 11/1945, Đảng mang tên là gì?",
+                options: ["Đảng Cộng sản Việt Nam", "Đảng Lao động Việt Nam", "Đảng Cộng sản Đông Dương", "Hội Nghiên cứu Chủ nghĩa Mác"],
+                answer: 2,
+                explanation: "Giai đoạn 10/1930 - 11/1945, Đảng đổi tên thành Đảng Cộng sản Đông Dương."
+            },
+            {
+                id: 85,
+                cdr: 4,
+                question: "Từ tháng 11/1945 đến tháng 2/1951, Đảng rút vào hoạt động bí mật và dùng tên bình phong là gì?",
+                options: ["Mặt trận Việt Minh", "Đảng Cộng sản Đông Dương", "Đảng Lao động Việt Nam", "Hội Nghiên cứu Chủ nghĩa Mác ở Đông Dương"],
+                answer: 3,
+                explanation: "Giai đoạn 11/1945 - 2/1951, tên bình phong là Hội Nghiên cứu Chủ nghĩa Mác ở Đông Dương."
+            },
+            {
+                id: 86,
+                cdr: 4,
+                question: "Đại hội nào đánh dấu sự kiện Đảng chính thức ra hoạt động công khai trước nhân dân (giai đoạn 1951-1976)?",
+                options: ["Giai đoạn lấy tên Đảng Cộng sản Đông Dương", "Giai đoạn lấy tên Đảng Lao động Việt Nam", "Giai đoạn lấy tên Hội VN Cách mạng Thanh niên", "Giai đoạn lấy tên Đảng Cộng sản Việt Nam 1930"],
+                answer: 1,
+                explanation: "Giai đoạn 2/1951 - 12/1976, Đảng lấy tên Đảng Lao động Việt Nam, đánh dấu sự kiện Đảng chính thức hoạt động công khai."
+            },
+            {
+                id: 87,
+                cdr: 4,
+                question: "Từ tháng 12/1976 đến nay, Đảng hoạt động công khai với tư cách là đảng cầm quyền duy nhất và mang tên là gì?",
+                options: ["Đảng Lao động Việt Nam", "Đảng Cộng sản Đông Dương", "Đảng Cộng sản Việt Nam", "Đảng Dân chủ Việt Nam"],
+                answer: 2,
+                explanation: "Từ 12/1976 - Nay, tên Đảng là Đảng Cộng sản Việt Nam (Công khai, cầm quyền duy nhất)."
+            },
+            {
+                id: 88,
+                cdr: 4,
+                question: "Sự kiện Đảng ra đời đã giải quyết triệt để vấn đề gì mà các phong trào yêu nước trước đó chưa làm được?",
+                options: ["Tìm ra đường lối cứu nước đúng đắn và có một tổ chức tiên phong lãnh đạo", "Mua được nhiều vũ khí hiện đại", "Được sự công nhận của chính phủ Pháp", "Loại bỏ hoàn toàn giai cấp địa chủ ngay lập tức"],
+                answer: 0,
+                explanation: "Các phong trào trước bế tắc do thiếu đường lối và tổ chức; Đảng ra đời đã giải quyết triệt để sự khủng hoảng này."
+            },
+            {
+                id: 89,
+                cdr: 4,
+                question: "Vai trò lãnh đạo duy nhất của Đảng Cộng sản Việt Nam có ý nghĩa bảo đảm điều gì cho cách mạng?",
+                options: ["Tạo ra sự cạnh tranh giữa các đảng phái", "Bảo đảm sự thống nhất về tư tưởng, lực lượng và hành động trên toàn quốc", "Làm cho cách mạng kéo dài hơn", "Phụ thuộc hoàn toàn vào viện trợ nước ngoài"],
+                answer: 1,
+                explanation: "Sự lãnh đạo duy nhất chấm dứt chia rẽ, đảm bảo tập trung lực lượng và thống nhất hành động theo một Cương lĩnh đúng đắn."
+            },
+            {
+                id: 90,
+                cdr: 4,
+                question: "Sự chuẩn bị tất yếu đầu tiên, mang tính chất quyết định cho những bước phát triển của dân tộc Việt Nam về sau là gì?",
+                options: ["Khởi nghĩa Yên Thế", "Phong trào Đông Du", "Sự ra đời của Đảng Cộng sản Việt Nam", "Việc thành lập Việt Nam Quốc dân Đảng"],
+                answer: 2,
+                explanation: "Tài liệu ghi rõ: Sự ra đời của Đảng trở thành bước ngoặt... Nó là sự chuẩn bị tất yếu đầu tiên, mang tính chất quyết định cho những bước phát triển về sau."
+            },
+            {
+                id: 91,
+                cdr: 4,
+                question: "Vì sao nói sự ra đời của Đảng là một bước ngoặt vĩ đại?",
+                options: ["Vì nó chấm dứt hoàn toàn sự đô hộ của Pháp trong năm 1930", "Vì nó chấm dứt thời kỳ bế tắc về đường lối cứu nước và giai cấp lãnh đạo", "Vì nó nhận được viện trợ lớn từ Liên Xô", "Vì nó được thực dân Pháp công nhận hợp pháp"],
+                answer: 1,
+                explanation: "Bước ngoặt ở chỗ nó chấm dứt sự bế tắc, khủng hoảng đường lối và giai cấp lãnh đạo kéo dài từ cuối thế kỷ XIX."
+            },
+            {
+                id: 92,
+                cdr: 4,
+                question: "Từ khi Đảng Cộng sản Việt Nam ra đời, cách mạng Việt Nam chính thức trở thành một bộ phận khăng khít của:",
+                options: ["Phong trào cải cách tư sản", "Cách mạng vô sản thế giới", "Liên minh châu Âu", "Phong trào không liên kết"],
+                answer: 1,
+                explanation: "Lựa chọn con đường CM vô sản giúp CMVN trở thành một bộ phận của CM thế giới."
+            },
+            {
+                id: 93,
+                cdr: 4,
+                question: "Sự kiện Đảng ra đời chứng tỏ giai cấp nào đã chính thức bước lên vũ đài chính trị nắm quyền lãnh đạo cách mạng Việt Nam?",
+                options: ["Giai cấp tư sản", "Giai cấp nông dân", "Giai cấp công nhân", "Tầng lớp tiểu tư sản"],
+                answer: 2,
+                explanation: "Đảng là đội tiên phong của vô sản giai cấp (công nhân), sự ra đời của Đảng khẳng định giai cấp công nhân đã nắm quyền lãnh đạo."
+            },
+            {
+                id: 94,
+                cdr: 4,
+                question: "Cơ sở nào để khẳng định Cương lĩnh chính trị đầu tiên là đúng đắn?",
+                options: ["Vì nó phản ánh chính xác quy luật khách quan của xã hội Việt Nam lúc bấy giờ", "Vì nó sao chép nguyên bản từ Nga", "Vì nó được Pháp đồng ý", "Vì nó không đòi hỏi bạo lực"],
+                answer: 0,
+                explanation: "Lần đầu tiên CMVN có bản cương lĩnh vạch ra đường lối đúng đắn, phản ánh chính xác quy luật khách quan của xã hội VN lúc bấy giờ."
+            },
+            {
+                id: 95,
+                cdr: 4,
+                question: "Việc hợp nhất 3 tổ chức cộng sản thành một Đảng duy nhất mang lại lợi ích trực tiếp gì lớn nhất?",
+                options: ["Giảm bớt chi phí hoạt động", "Chấm dứt sự chia rẽ, tập trung sức mạnh và thống nhất đường lối lãnh đạo", "Được Quốc tế Cộng sản viện trợ tiền", "Thỏa hiệp được với giai cấp tư sản"],
+                answer: 1,
+                explanation: "Chấm dứt sự chia rẽ, phân tán lực lượng, thống nhất thành một tổ chức để tập trung sức mạnh lãnh đạo CM."
+            },
+            {
+                id: 96,
+                cdr: 4,
+                question: "Quá trình Đảng hoạt động với tư cách là 'đảng cầm quyền duy nhất, lãnh đạo toàn diện nhà nước và xã hội Việt Nam' bắt đầu diễn ra trọn vẹn trên cả nước từ giai đoạn nào?",
+                options: ["1930 - 1945", "1945 - 1954", "1954 - 1975", "12/1976 - Nay"],
+                answer: 3,
+                explanation: "Giai đoạn 12/1976 - Nay, Đảng hoạt động công khai với tư cách đảng cầm quyền duy nhất, lãnh đạo toàn diện nhà nước và xã hội VN (sau khi thống nhất)."
+            },
+            {
+                id: 97,
+                cdr: 4,
+                question: "Sự kết hợp giữa Chủ nghĩa Mác - Lênin với phong trào công nhân và phong trào yêu nước Việt Nam đã dẫn đến kết quả tất yếu nào?",
+                options: ["Sự ra đời của Đảng Cộng sản Việt Nam", "Sự ra đời của Mặt trận Việt Minh", "Sự kiện Cách mạng Tháng Tám", "Cuộc khởi nghĩa Nam Kỳ"],
+                answer: 0,
+                explanation: "Sự kết hợp 3 yếu tố này là tiền đề dẫn đến sự ra đời tất yếu của Đảng Cộng sản Việt Nam."
+            },
+            {
+                id: 98,
+                cdr: 4,
+                question: "Vai trò 'đội tiên phong' của Đảng Cộng sản Việt Nam thể hiện mối quan hệ gắn bó mật thiết nhất với giai cấp nào?",
+                options: ["Giai cấp địa chủ", "Giai cấp tư sản", "Giai cấp vô sản (công nhân)", "Tầng lớp trí thức"],
+                answer: 2,
+                explanation: "Đảng Cộng sản là đội tiên phong của vô sản giai cấp (công nhân)."
+            },
+            {
+                id: 99,
+                cdr: 4,
+                question: "Từ khi ra đời đến nay, điều kiện tiên quyết bảo đảm mọi thắng lợi của cách mạng Việt Nam là gì?",
+                options: ["Có vũ khí hiện đại", "Sự giúp đỡ của tư bản quốc tế", "Sự lãnh đạo đúng đắn và duy nhất của Đảng Cộng sản Việt Nam", "Địa hình hiểm trở"],
+                answer: 2,
+                explanation: "Sự ra đời và nắm quyền lãnh đạo duy nhất của Đảng là nhân tố quyết định, điều kiện cốt yếu cho mọi thắng lợi của CMVN."
+            },
+            {
+                id: 100,
+                cdr: 4,
+                question: "Nhiệm vụ cốt lõi xuyên suốt mà Đảng Cộng sản Việt Nam đã định hướng ngay từ Cương lĩnh đầu tiên để giải quyết mâu thuẫn dân tộc là gì?",
+                options: ["Thỏa hiệp với phong kiến", "Phát triển công nghiệp tư bản", "Đánh đổ đế quốc, giải phóng dân tộc để tiến lên chủ nghĩa xã hội", "Chỉ tập trung vào đấu tranh nghị trường"],
+                answer: 2,
+                explanation: "Đảng định hướng CM tư sản dân quyền (đánh đổ Pháp, GPDT) để đi tới xã hội cộng sản (CNXH)."
+            },
+            // ----- 25 CÂU CĐR 5: Luận cương chính trị tháng 10/1930 -----
+            {
+                id: 101,
+                cdr: 5,
+                question: "Ai là người chủ trì Hội nghị Ban Chấp hành Trung ương lần thứ nhất (10/1930) và soạn thảo Luận cương chính trị?",
+                options: ["Nguyễn Ái Quốc", "Trần Phú", "Lê Hồng Phong", "Hà Huy Tập"],
+                answer: 1,
+                explanation: "Trần Phú từ Liên Xô về nước, được cử vào BCH Trung ương và chủ trì HN 10/1930 tại Hương Cảng."
+            },
+            {
+                id: 102,
+                cdr: 5,
+                question: "Tại Hội nghị Ban Chấp hành Trung ương tháng 10/1930, Đảng đã quyết định đổi tên thành gì?",
+                options: ["Đảng Cộng sản Đông Dương", "Đảng Lao động Việt Nam", "Đảng Cộng sản Việt Nam", "Đảng Nhân dân Cách mạng"],
+                answer: 0,
+                explanation: "Hội nghị quyết định đổi tên ĐCSVN thành ĐCS Đông Dương theo khuynh hướng của Quốc tế Cộng sản lúc bấy giờ."
+            },
+            {
+                id: 103,
+                cdr: 5,
+                question: "Mâu thuẫn cơ bản nhất diễn ra gay gắt ở Đông Dương được xác định trong Luận cương 10/1930 là mâu thuẫn gì?",
+                options: ["Mâu thuẫn dân tộc (Toàn thể dân tộc VN >< Thực dân Pháp)", "Mâu thuẫn tôn giáo", "Mâu thuẫn giai cấp (Địa chủ phong kiến tư bản >< Dân cày, thợ, phần tử lao khổ)", "Mâu thuẫn giữa tư sản mại bản và tư sản dân tộc"],
+                answer: 2,
+                explanation: "Trần Phú xác định mâu thuẫn cơ bản là mâu thuẫn giai cấp (ưu tiên giải quyết vấn đề giai cấp)."
+            },
+            {
+                id: 104,
+                cdr: 5,
+                question: "Phương hướng chiến lược của cách mạng được đề ra trong Luận cương 10/1930 là gì?",
+                options: ["Làm cách mạng tư sản dân quyền, bỏ qua TBCN tiến lên CMXHCN", "Làm cách mạng tư sản rồi dừng lại", "Tiến thẳng lên XHCN bỏ qua giai đoạn đấu tranh", "Thỏa hiệp với tư sản Pháp để phát triển kinh tế"],
+                answer: 0,
+                explanation: "Luận cương xác định lúc đầu là CM tư sản dân quyền, sau đó phát triển bỏ qua thời kỳ TBCN để tiến lên CMXHCN."
+            },
+            {
+                id: 105,
+                cdr: 5,
+                question: "Theo Luận cương 10/1930, nhiệm vụ được xem là 'cái cốt' của cách mạng tư sản dân quyền là gì?",
+                options: ["Đánh đổ đế quốc Pháp", "Phát triển công nghiệp nặng", "Thổ địa cách mạng (chia ruộng đất)", "Xây dựng nền văn hóa mới"],
+                answer: 2,
+                explanation: "Luận cương nhấn mạnh vấn đề thổ địa (giải phóng giai cấp) là 'cái cốt' của cách mạng tư sản dân quyền."
+            },
+            {
+                id: 106,
+                cdr: 5,
+                question: "Luận cương chính trị tháng 10/1930 xác định động lực chính của cách mạng là giai cấp nào?",
+                options: ["Tư sản và tiểu tư sản", "Công nhân và Nông dân", "Sĩ phu yêu nước", "Địa chủ phong kiến"],
+                answer: 1,
+                explanation: "Khẳng định động lực chính là giai cấp vô sản và công-nông dân, trong đó vô sản là động lực mạnh nhất."
+            },
+            {
+                id: 107,
+                cdr: 5,
+                question: "Theo Luận cương 10/1930, giai cấp nào là động lực 'mạnh nhất' của cách mạng?",
+                options: ["Giai cấp vô sản", "Giai cấp nông dân", "Tầng lớp trí thức", "Giai cấp tư sản"],
+                answer: 0,
+                explanation: "Luận cương khẳng định giai cấp vô sản là động lực chính và mạnh nhất."
+            },
+            {
+                id: 108,
+                cdr: 5,
+                question: "Điều kiện cốt yếu cho mọi thắng lợi của cách mạng Đông Dương theo Luận cương 10/1930 là gì?",
+                options: ["Sự ủng hộ của tư bản Pháp", "Sự lãnh đạo của Đảng Cộng sản", "Sự viện trợ vũ khí của Liên Xô", "Việc xây dựng quân đội chính quy mạnh"],
+                answer: 1,
+                explanation: "Sự lãnh đạo của Đảng Cộng sản là điều kiện cốt yếu cho mọi thắng lợi."
+            },
+            {
+                id: 109,
+                cdr: 5,
+                question: "Về phương pháp cách mạng, Luận cương 10/1930 chủ trương sử dụng hình thức nào?",
+                options: ["Cải cách ôn hòa", "Bạo lực cách mạng (võ trang bạo động)", "Thỏa hiệp từng bước", "Đấu tranh nghị trường"],
+                answer: 1,
+                explanation: "Luận cương coi võ trang bạo động để giành chính quyền là một nghệ thuật 'phải tuân theo khuôn phép nhà binh'."
+            },
+            {
+                id: 110,
+                cdr: 5,
+                question: "Về quan hệ quốc tế, Luận cương 10/1930 nhận định cách mạng Đông Dương là một bộ phận của:",
+                options: ["Cách mạng vô sản thế giới", "Khối thịnh vượng chung", "Phong trào phát xít", "Liên minh châu Á"],
+                answer: 0,
+                explanation: "Cách mạng Đông Dương là một bộ phận của CM vô sản thế giới, phải đoàn kết gắn bó với vô sản thế giới."
+            },
+            {
+                id: 111,
+                cdr: 5,
+                question: "Một trong những ưu điểm nổi bật của Luận cương chính trị tháng 10/1930 là gì?",
+                options: ["Giải quyết hoàn hảo vấn đề ruộng đất ngay lập tức", "Xác định được phương hướng chiến lược, cơ bản thống nhất với Cương lĩnh tháng 2/1930", "Khắc phục hoàn toàn những sai lầm của Cương lĩnh trước", "Thu hút được giai cấp tư sản tham gia cách mạng"],
+                answer: 1,
+                explanation: "Ưu điểm là xác định được nhiều vấn đề cơ bản về chiến lược, nhiệm vụ chống đế quốc/phong kiến, cơ bản thống nhất với Cương lĩnh tháng 2/1930."
+            },
+            {
+                id: 112,
+                cdr: 5,
+                question: "Hạn chế lớn nhất của Luận cương 10/1930 trong việc xác định 'Nhiệm vụ cách mạng' là gì?",
+                options: ["Quá coi trọng tư sản mại bản", "Không chú trọng xây dựng quân đội", "Không đặt nhiệm vụ giải phóng dân tộc lên hàng đầu (nhấn mạnh đấu tranh giai cấp)", "Bỏ qua vấn đề ruộng đất"],
+                answer: 2,
+                explanation: "Luận cương nhấn mạnh mâu thuẫn giai cấp (thổ địa), không thấy được mâu thuẫn chủ yếu là mâu thuẫn dân tộc vốn phải đặt lên hàng đầu."
+            },
+            {
+                id: 113,
+                cdr: 5,
+                question: "Về mặt 'Lực lượng cách mạng', hạn chế của Luận cương 10/1930 thể hiện ở điểm nào?",
+                options: ["Chỉ công nhận công - nông, đánh giá thấp khả năng cách mạng của tư sản, tiểu tư sản, phong kiến yêu nước", "Cho phép đại địa chủ tham gia Đảng", "Chỉ tin vào nông dân, bỏ qua công nhân", "Quá đề cao tầng lớp trí thức"],
+                answer: 0,
+                explanation: "Hạn chế do tư duy hẹp hòi, chỉ công nhận công nông, bỏ qua các lực lượng yêu nước khác như tư sản, tiểu tư sản."
+            },
+            {
+                id: 114,
+                cdr: 5,
+                question: "Luận cương 10/1930 vướng phải sai lầm khi chủ trương giải quyết vấn đề dân tộc trên phạm vi nào?",
+                options: ["Chỉ tập trung vào Việt Nam", "Phạm vi toàn Đông Dương thay vì tập trung vào đặc thù riêng của Việt Nam", "Toàn bộ Đông Nam Á", "Toàn cầu"],
+                answer: 1,
+                explanation: "Luận cương chủ trương giải quyết vấn đề DT trên phạm vi toàn Đông Dương, làm mất đi tính đặc thù của Việt Nam."
+            },
+            {
+                id: 115,
+                cdr: 5,
+                question: "Nguyên nhân chủ quan dẫn đến những hạn chế của Luận cương 10/1930 là gì?",
+                options: ["Thiếu kinh phí hoạt động", "Do thực dân Pháp đàn áp quá mạnh", "Nhận thức giáo điều, máy móc về vấn đề dân tộc và giai cấp, chưa nắm rõ đặc điểm thực tiễn Việt Nam", "Bị tư sản lôi kéo"],
+                answer: 2,
+                explanation: "Nguyên nhân chủ quan là người soạn thảo có nhận thức giáo điều, chưa tìm ra đặc điểm thực tiễn của xã hội thuộc địa VN."
+            },
+            {
+                id: 116,
+                cdr: 5,
+                question: "Nguyên nhân khách quan gây ra những hạn chế của Luận cương 10/1930 là do chịu ảnh hưởng từ đâu?",
+                options: ["Tư tưởng thỏa hiệp của tư sản dân tộc", "Tư tưởng tả khuynh của Quốc tế Cộng sản lúc bấy giờ", "Sức ép của phát xít Nhật", "Sự đe dọa của thực dân Pháp"],
+                answer: 1,
+                explanation: "Nguyên nhân khách quan là chịu ảnh hưởng tư tưởng tả khuynh của Quốc tế Cộng sản và một số ĐCS trên thế giới giai đoạn này."
+            },
+            {
+                id: 117,
+                cdr: 5,
+                question: "Điểm GIỐNG nhau cốt lõi giữa Cương lĩnh 2/1930 (Nguyễn Ái Quốc) và Luận cương 10/1930 (Trần Phú) là gì?",
+                options: ["Đều tạm gác cách mạng ruộng đất", "Đều xác định tiến lên XHCS, do Đảng lãnh đạo, sử dụng bạo lực và gắn với CMTG", "Đều đặt giải phóng dân tộc lên trên hết", "Đều cho phép địa chủ tham gia mặt trận"],
+                answer: 1,
+                explanation: "Cả 2 đều xác định CM tư sản dân quyền tiến tới XHCS, Đảng lãnh đạo, PP bạo lực và là bộ phận của CMTG."
+            },
+            {
+                id: 118,
+                cdr: 5,
+                question: "Điểm KHÁC BIỆT cốt lõi về 'Nhiệm vụ cách mạng' giữa Cương lĩnh (2/1930) và Luận cương (10/1930) là gì?",
+                options: ["Cương lĩnh ưu tiên GP Giai cấp, Luận cương ưu tiên GP Dân tộc", "Cương lĩnh ưu tiên GP Dân tộc, Luận cương ưu tiên GP Giai cấp (thổ địa)", "Cương lĩnh chủ trương ôn hòa, Luận cương bạo lực", "Cương lĩnh không đòi ruộng đất, Luận cương đánh đuổi Pháp"],
+                answer: 1,
+                explanation: "Cương lĩnh 2/1930 ưu tiên GPDT, đánh đuổi Pháp. Luận cương 10/1930 ưu tiên GP Giai cấp, coi thổ địa là cái cốt."
+            },
+            {
+                id: 119,
+                cdr: 5,
+                question: "Điểm KHÁC BIỆT về 'Lực lượng cách mạng' giữa Cương lĩnh (2/1930) và Luận cương (10/1930) là gì?",
+                options: ["Cương lĩnh chủ trương đại đoàn kết toàn dân tộc; Luận cương chỉ tin vào công - nông", "Cương lĩnh chỉ dựa vào công nhân; Luận cương dựa vào đại địa chủ", "Cương lĩnh dùng lính đánh thuê; Luận cương dùng quân du kích", "Cả hai đều giống hệt nhau về lực lượng"],
+                answer: 0,
+                explanation: "Cương lĩnh (2/1930) đại đoàn kết với tiểu tư sản, trí thức. Luận cương (10/1930) hẹp hòi, chỉ công nhận công nhân và nông dân."
+            },
+            {
+                id: 120,
+                cdr: 5,
+                question: "Lý do Trần Phú không đánh giá cao vai trò của các giai tầng khác (tiểu tư sản, tư sản dân tộc) trong Luận cương 10/1930 là gì?",
+                options: ["Vì họ quá nghèo", "Vì ông cho rằng khi giai cấp dao động thì không làm được CM, do đó bỏ qua các lực lượng yêu nước khác", "Vì họ hợp tác với Nhật", "Vì họ không biết chữ"],
+                answer: 1,
+                explanation: "Với Trần Phú, khi giai cấp dao động -> không làm được CM -> bỏ qua các lực lượng yêu nước khác, chỉ tập trung công nông."
+            },
+            {
+                id: 121,
+                cdr: 5,
+                question: "Trần Phú về nước năm 1930 với mục đích ban đầu được giao là gì?",
+                options: ["Thương lượng với Pháp", "Kêu gọi viện trợ từ Mỹ", "Thủ tiêu quan điểm trái với Quốc tế Cộng sản lúc bấy giờ", "Giải tán tổ chức Đảng"],
+                answer: 2,
+                explanation: "Trần Phú là người theo quan điểm QTCS (ĐCS Đông Dương), được cử về để thủ tiêu các quan điểm bị cho là trái với QTCS."
+            },
+            {
+                id: 122,
+                cdr: 5,
+                question: "Tại Hội nghị 10/1930, văn kiện nào được thông qua cùng với Luận cương chính trị?",
+                options: ["Lời kêu gọi toàn quốc kháng chiến", "Nghị quyết về tình hình hiện tại ở Đông Dương và nhiệm vụ cần kíp của Đảng", "Chỉ thị Nhật Pháp bắn nhau", "Cương lĩnh bổ sung"],
+                answer: 1,
+                explanation: "Hội nghị thông qua nghị quyết về tình hình hiện tại ở Đông Dương, đổi tên Đảng, và thảo luận Luận cương."
+            },
+            {
+                id: 123,
+                cdr: 5,
+                question: "Việc thay tên Đảng từ 'Cộng sản Việt Nam' thành 'Cộng sản Đông Dương' phản ánh sự ảnh hưởng của yếu tố nào?",
+                options: ["Ý chí của toàn thể nhân dân 3 nước", "Áp lực từ chính quyền thực dân", "Chỉ thị trực tiếp và tư tưởng của Quốc tế Cộng sản", "Đề nghị của Nguyễn Ái Quốc"],
+                answer: 2,
+                explanation: "Đổi tên thành ĐCSĐD là do tuân theo quan điểm và chỉ đạo của Quốc tế Cộng sản lúc bấy giờ."
+            },
+            {
+                id: 124,
+                cdr: 5,
+                question: "Tóm lại, Luận cương chính trị 10/1930 là một văn kiện như thế nào?",
+                options: ["Hoàn hảo tuyệt đối không có sai sót", "Lỗi thời và không có giá trị áp dụng", "Xác định được các vấn đề chiến lược nhưng mắc sai lầm tả khuynh (không ưu tiên GPDT, hẹp hòi lực lượng)", "Mang nặng tư tưởng phong kiến"],
+                answer: 2,
+                explanation: "Luận cương có ưu điểm về chiến lược nhưng mắc sai lầm giáo điều, tả khuynh về nhiệm vụ (GPDT) và lực lượng."
+            },
+            {
+                id: 125,
+                cdr: 5,
+                question: "Luận cương 10/1930 xác định thái độ với 'phú nông, tư bản, địa chủ nhỏ' như thế nào?",
+                options: ["Đoàn kết chặt chẽ", "Phải đánh đổ toàn bộ ngay lập tức", "Không đề cập đến cách xử lý rõ ràng, chủ yếu loại trừ ra khỏi động lực cách mạng", "Tôn lên làm lãnh đạo"],
+                answer: 2,
+                explanation: "Khác với Bác Hồ (lợi dụng hoặc trung lập), Trần Phú không thấy khả năng CM của họ, đánh giá hẹp hòi."
+            },
+
+            // ----- 25 CÂU CĐR 6: Quá trình hoàn chỉnh đường lối CM (1930-1945) -----
+            {
+                id: 126,
+                cdr: 6,
+                question: "Nghị quyết Đại hội Đại biểu toàn quốc lần thứ Nhất (3/1935) của Đảng ra đời trong giai đoạn có đặc điểm gì?",
+                options: ["Cao trào kháng Nhật cứu nước đang sôi nổi", "Giai đoạn phục hồi lực lượng và củng cố tổ chức Đảng sau thời kỳ bị địch khủng bố càn quét", "Tổng khởi nghĩa giành chính quyền", "Đảng vừa mới được thành lập"],
+                answer: 1,
+                explanation: "Giai đoạn 1931-1934 bị khủng bố càn quét, đến 3/1935 là mốc đánh dấu sự phục hồi tổ chức Đảng và phong trào quần chúng."
+            },
+            {
+                id: 127,
+                cdr: 6,
+                question: "Đại hội I (3/1935) đã đề ra 3 nhiệm vụ chính nhằm tập hợp lực lượng, TRỪ nhiệm vụ nào sau đây?",
+                options: ["Củng cố phát triển Đảng", "Đẩy mạnh cuộc vận động thu phục quần chúng", "Mở rộng tuyên truyền chống đế quốc, chống chiến tranh", "Phát động Tổng khởi nghĩa trên toàn quốc"],
+                answer: 3,
+                explanation: "Lúc này đang phục hồi lực lượng nên 3 nhiệm vụ là củng cố Đảng, thu phục quần chúng, tuyên truyền chống đế quốc, chưa phát động tổng khởi nghĩa."
+            },
+            {
+                id: 128,
+                cdr: 6,
+                question: "Hạn chế về mặt đường lối của Đại hội I (3/1935) là gì?",
+                options: ["Xác định sai kẻ thù là đế quốc", "Chưa đặt nhiệm vụ GPDT lên hàng đầu, vẫn còn chịu ảnh hưởng việc giải phóng giai cấp của Luận cương 10/1930", "Từ bỏ chủ nghĩa Mác Lênin", "Giải tán các tổ chức quần chúng"],
+                answer: 1,
+                explanation: "ĐH I chưa đề ra chiến lược phù hợp thực tiễn, chưa đặt nhiệm vụ GPDT lên hàng đầu (vẫn ảnh hưởng GPGC của LC 10/1930)."
+            },
+            {
+                id: 129,
+                cdr: 6,
+                question: "Chủ trương đấu tranh đòi quyền dân chủ dân sinh (7/1936) được Đảng đề ra trong bối cảnh thế giới có biến động lớn nào?",
+                options: ["Chủ nghĩa phát xít xuất hiện đẩy thế giới vào nguy cơ chiến tranh", "Chiến tranh thế giới thứ nhất bùng nổ", "Khối Xã hội chủ nghĩa sụp đổ", "Nhật Bản đầu hàng Đồng Minh"],
+                answer: 0,
+                explanation: "Bối cảnh 1936: Chủ nghĩa phát xít xuất hiện gây nguy cơ chiến tranh thế giới, nhân dân trong nước chịu ảnh hưởng khủng hoảng kinh tế."
+            },
+            {
+                id: 130,
+                cdr: 6,
+                question: "Tại Hội nghị Trung ương 7/1936, Đảng xác định 'kẻ thù trước mắt' của cách mạng là ai?",
+                options: ["Tư sản dân tộc", "Thực dân Pháp nói chung", "Phản động thuộc địa và tay sai", "Phát xít Nhật"],
+                answer: 2,
+                explanation: "HN2 (7/1936) xác định kẻ thù lúc này là phản động thuộc địa và tay sai (những kẻ không chịu thi hành chính sách dân chủ của Mặt trận nhân dân Pháp)."
+            },
+            {
+                id: 131,
+                cdr: 6,
+                question: "Nhiệm vụ CẤP THIẾT TRƯỚC MẮT được Đảng đề ra tại Hội nghị 7/1936 là gì?",
+                options: ["Đánh đổ hoàn toàn đế quốc Pháp", "Tiến hành cách mạng ruộng đất", "Chống phát xít, phản động thuộc địa, đòi tự do, dân chủ, cơm áo, hòa bình", "Thành lập nhà nước XHCN"],
+                answer: 2,
+                explanation: "Nhiệm vụ cấp thiết: chống phát xít, chiến tranh đế quốc, phản động thuộc địa -> đòi tự do, dân chủ, cơm áo, hòa bình."
+            },
+            {
+                id: 132,
+                cdr: 6,
+                question: "Để phù hợp với tình hình mới (1936), Đảng đã chuyển hình thức đấu tranh như thế nào?",
+                options: ["Tập trung hoàn toàn vào đấu tranh vũ trang", "Từ bí mật sang công khai, hợp pháp, kết hợp nửa công khai, nửa hợp pháp", "Chỉ đấu tranh ngoại giao", "Rút lui hoàn toàn vào hoạt động ngầm"],
+                answer: 1,
+                explanation: "Chiến thuật: chuyển hình thức đấu tranh từ bí mật sang công khai, hợp pháp, kết hợp nửa công khai nhằm tận dụng hoàn cảnh hiện tại."
+            },
+            {
+                id: 133,
+                cdr: 6,
+                question: "Văn kiện 'Chung quanh vấn đề chiến sách mới' (10/1936) đã nêu nhận thức tiến bộ nào về cách mạng Việt Nam?",
+                options: ["Bắt buộc phải tiến hành chia ruộng đất trước", "Cuộc dân tộc giải phóng KHÔNG nhất định phải kết hợp chặt chẽ với cuộc cách mạng điền địa", "Tư sản dân tộc là kẻ thù nguy hiểm nhất", "Phải dựa vào ngoại viện để thắng Pháp"],
+                answer: 1,
+                explanation: "Điểm tiến bộ (khắc phục hạn chế LC 10/1930): Cuộc GPDT không nhất định phải kết hợp chặt chẽ với cách mạng điền địa, có thể ưu tiên chống đế quốc."
+            },
+            {
+                id: 134,
+                cdr: 6,
+                question: "Mặt trận được Đảng chủ trương thành lập trong giai đoạn đấu tranh dân chủ (1936) có tên là gì?",
+                options: ["Mặt trận Việt Minh", "Mặt trận Tổ quốc Việt Nam", "Mặt trận nhân dân phản đế Đông Dương (sau đổi là Mặt trận dân chủ Đông Dương)", "Mặt trận Giải phóng miền Nam"],
+                answer: 2,
+                explanation: "Đảng lập Mặt trận nhân dân phản đế Đông Dương (sau này gọi là Mặt trận Dân chủ) để tập hợp quần chúng."
+            },
+            {
+                id: 135,
+                cdr: 6,
+                question: "Bài học kinh nghiệm nổi bật nhất của Đảng rút ra từ phong trào dân chủ 1936-1939 là gì?",
+                options: ["Không bao giờ được thỏa hiệp", "Biết cách giải quyết khéo léo quan hệ giữa mục tiêu chiến lược và mục tiêu trước mắt", "Chỉ dùng bạo lực vũ trang mới thành công", "Cần phải dựa vào Liên Xô"],
+                answer: 1,
+                explanation: "Đảng biết tạm gác mục tiêu chiến lược cao nhất để tập trung giành các quyền dân chủ dân sinh cấp bách (giải quyết mục tiêu trước mắt)."
+            },
+            {
+                id: 136,
+                cdr: 6,
+                question: "Nghị quyết Hội nghị Ban Chấp hành Trung ương lần thứ 6 (11/1939) đánh dấu sự chuyển hướng quan trọng nào?",
+                options: ["Chuyển sang làm cách mạng ruộng đất", "Chính thức quyết định đưa nhiệm vụ giải phóng dân tộc lên hàng đầu", "Ký hiệp ước đình chiến với Pháp", "Giải tán Mặt trận"],
+                answer: 1,
+                explanation: "Hội nghị 6 (11/1939) chính thức quyết định đưa nhiệm vụ giải phóng dân tộc lên hàng đầu, tiến bộ hơn Luận cương 10/1930."
+            },
+            {
+                id: 137,
+                cdr: 6,
+                question: "Để thực hiện mục tiêu Giải phóng dân tộc, Hội nghị Trung ương 6 (11/1939) đã điều chỉnh khẩu hiệu ruộng đất ra sao?",
+                options: ["Tiến hành chia lại toàn bộ ruộng đất cho dân cày", "Tạm gác khẩu hiệu 'Đánh đổ địa chủ...', chỉ 'Tịch thu ruộng đất của đế quốc và việt gian' cho dân nghèo", "Tịch thu ruộng đất của tầng lớp trung nông", "Trao toàn quyền sở hữu ruộng đất cho nhà nước"],
+                answer: 1,
+                explanation: "Đảng quyết định tạm gác khẩu hiệu đánh đổ địa chủ, thay bằng chỉ tịch thu ruộng đất của đế quốc và việt gian để lôi kéo địa chủ yêu nước."
+            },
+            {
+                id: 138,
+                cdr: 6,
+                question: "Tại Hội nghị Trung ương 7 (11/1940), Đảng đã đưa ra nhận định nào cho thấy sự 'trăn trở, chưa thật dứt khoát' trong đường lối?",
+                options: ["Giao toàn quyền cho Mặt trận Việt Minh", "Nhận định cách mạng phản đế và thổ địa phải đồng thời tiến hành, không thể cái làm trước, cái làm sau", "Tập trung chống Nhật, bỏ qua chống Pháp", "Ưu tiên đàm phán ngoại giao"],
+                answer: 1,
+                explanation: "Dù HN 6 đặt GPDT lên đầu, HN 7 lại nhận định CM phản đế và thổ địa phải đồng thời tiến hành -> chưa dứt khoát giải quyết triệt để hạn chế LC 10/1930."
+            },
+            {
+                id: 139,
+                cdr: 6,
+                question: "Ai là người trực tiếp chủ trì Hội nghị Ban Chấp hành Trung ương Đảng lần thứ 8 (5/1941) tại Cao Bằng?",
+                options: ["Trường Chinh", "Lê Duẩn", "Nguyễn Ái Quốc", "Phạm Văn Đồng"],
+                answer: 2,
+                explanation: "Hội nghị 8 (5/1941) do Bác Hồ (Nguyễn Ái Quốc) chủ trì sau khi Người về nước."
+            },
+            {
+                id: 140,
+                cdr: 6,
+                question: "Hội nghị Trung ương 8 (5/1941) nhấn mạnh mâu thuẫn chủ yếu nào cần được ưu tiên giải quyết?",
+                options: ["Công nhân >< Tư bản Pháp", "Nông dân >< Địa chủ phong kiến", "Toàn thể dân tộc Việt Nam >< Đế quốc phát xít Pháp - Nhật", "Việt Minh >< Các đảng phái phản động"],
+                answer: 2,
+                explanation: "HN 8 nhấn mạnh mâu thuẫn chủ yếu phải giải quyết: VN >< Đế quốc phát xít Pháp-Nhật."
+            },
+            {
+                id: 141,
+                cdr: 6,
+                question: "Hội nghị Trung ương 8 (5/1941) đã giải quyết triệt để hạn chế của Luận cương 10/1930 bằng việc ra quyết định nào?",
+                options: ["Tập trung hoàn toàn vào đấu tranh giai cấp", "Tạm gác nhiệm vụ giải phóng dân tộc", "Nhấn mạnh nhiệm vụ giải phóng dân tộc là cao nhất, tạm gác khẩu hiệu cách mạng ruộng đất", "Giải tán Đảng Cộng sản"],
+                answer: 2,
+                explanation: "HN 8 hoàn chỉnh chiến lược, nhấn mạnh GPDT, tạm gác cách mạng ruộng đất, thay bằng giảm tô, giảm tức."
+            },
+            {
+                id: 142,
+                cdr: 6,
+                question: "Để tập hợp mọi lực lượng yêu nước chống Pháp - Nhật, Hội nghị Trung ương 8 (5/1941) quyết định thành lập tổ chức nào?",
+                options: ["Mặt trận Liên Việt", "Mặt trận Tổ quốc", "Hội Liên hiệp Quốc dân Việt Nam", "Mặt trận Việt Minh (Việt Nam Độc lập Đồng minh)"],
+                answer: 3,
+                explanation: "Tập hợp tất cả giai cấp, những người yêu nước thành lập Mặt trận Việt Minh để GPDT."
+            },
+            {
+                id: 143,
+                cdr: 6,
+                question: "Khác với Luận cương 10/1930, Hội nghị Trung ương 8 (5/1941) chủ trương giải quyết vấn đề dân tộc trên phạm vi nào?",
+                options: ["Trên toàn cõi Đông Dương chung", "Trong khuôn khổ từng nước ở Đông Dương (chính sách dân tộc tự quyết)", "Chỉ ở Bắc Kỳ và Trung Kỳ", "Liên minh với Trung Quốc"],
+                answer: 1,
+                explanation: "Giải quyết vấn đề dân tộc trong khuôn khổ từng nước ở Đông Dương (đề cao quyền dân tộc tự quyết), khắc phục tính giáo điều trước đó."
+            },
+            {
+                id: 144,
+                cdr: 6,
+                question: "Theo định hướng của Hội nghị Trung ương 8 (5/1941), sau khi cách mạng thành công sẽ lập nên nhà nước có tên là gì?",
+                options: ["Cộng hòa Xã hội Chủ nghĩa Việt Nam", "Việt Nam Dân chủ Cộng hòa", "Liên bang Đông Dương", "Đế quốc Việt Nam"],
+                answer: 1,
+                explanation: "Chủ trương theo tinh thần tân dân chủ, lập 'Việt Nam Dân chủ Cộng hòa' của chung cả toàn thể dân tộc."
+            },
+            {
+                id: 145,
+                cdr: 6,
+                question: "Hội nghị Trung ương 8 (5/1941) xác định 'nhiệm vụ trung tâm' của Đảng và nhân dân lúc này là gì?",
+                options: ["Xây dựng chủ nghĩa xã hội ở nông thôn", "Phát triển văn hóa giáo dục", "Chuẩn bị khởi nghĩa vũ trang", "Cải cách ruộng đất toàn diện"],
+                answer: 2,
+                explanation: "HN 8 xác định chuẩn bị khởi nghĩa vũ trang là nhiệm vụ trung tâm của Đảng và nhân dân."
+            },
+            {
+                id: 146,
+                cdr: 6,
+                question: "Thay vì 'đánh đổ địa chủ, chia ruộng đất', chính sách ruộng đất được đề ra tại Hội nghị 8 (5/1941) cụ thể là gì?",
+                options: ["Tịch thu toàn bộ tài sản địa chủ", "Thực hiện giảm tô, giảm tức, chia lại ruộng công", "Mua lại ruộng đất của Pháp chia cho dân", "Bảo vệ quyền lợi tuyệt đối cho địa chủ"],
+                answer: 1,
+                explanation: "Tạm gác cách mạng ruộng đất, thay bằng chỉ thực hiện giảm tô, giảm tức, chia lại ruộng công để kéo địa chủ vào Mặt trận."
+            },
+            {
+                id: 147,
+                cdr: 6,
+                question: "Ý nghĩa bao trùm của Hội nghị Ban Chấp hành Trung ương Đảng lần thứ 8 (5/1941) là gì?",
+                options: ["Hoàn chỉnh chủ trương chiến lược giải phóng dân tộc, dẫn đường tiến lên thắng lợi Cách mạng Tháng Tám", "Chấm dứt hoàn toàn sự đô hộ của Nhật", "Nhận được sự công nhận của Đồng minh", "Đánh dấu sự ra đời của Đảng Cộng sản"],
+                answer: 0,
+                explanation: "HN 8 đã hoàn chỉnh chủ trương chiến lược, khắc phục triệt để hạn chế LC 10/1930, dẫn đường đẩy mạnh chuẩn bị giành độc lập."
+            },
+            {
+                id: 148,
+                cdr: 6,
+                question: "Hội nghị nào đã đánh dấu sự KHỞI ĐẦU của quá trình chuyển hướng chiến lược, đặt nhiệm vụ GPDT lên hàng đầu?",
+                options: ["Hội nghị Trung ương 6 (11/1939)", "Hội nghị Trung ương 7 (11/1940)", "Hội nghị Trung ương 8 (5/1941)", "Đại hội Đảng lần I (3/1935)"],
+                answer: 0,
+                explanation: "HN 6 (11/1939) là mốc đánh dấu quyết định đưa nhiệm vụ GPDT lên hàng đầu (bắt đầu chuyển hướng), và HN 8 hoàn chỉnh quá trình này."
+            },
+            {
+                id: 149,
+                cdr: 6,
+                question: "Văn kiện nào sau đây KHÔNG thuộc giai đoạn Đảng chuyển hướng chỉ đạo chiến lược (1939-1945)?",
+                options: ["Nghị quyết Hội nghị Trung ương 6 (11/1939)", "Nghị quyết Hội nghị Trung ương 8 (5/1941)", "Luận cương chính trị (10/1930)", "Chỉ thị Nhật, Pháp bắn nhau và hành động của chúng ta (3/1945)"],
+                answer: 2,
+                explanation: "Luận cương chính trị (10/1930) thuộc thời kỳ đầu thành lập Đảng, không thuộc giai đoạn chuyển hướng chiến lược 1939-1945."
+            },
+            {
+                id: 150,
+                cdr: 6,
+                question: "Sự ra đời của Mặt trận Việt Minh (1941) đã khắc phục được điểm yếu nào trong Luận cương 10/1930?",
+                options: ["Tư tưởng giáo điều, hẹp hòi về lực lượng cách mạng khi thu hút được mọi giai cấp, cá nhân yêu nước", "Sự thiếu hụt về vũ khí chiến đấu", "Việc thiếu kinh nghiệm tác chiến du kích", "Tư tưởng thỏa hiệp với thực dân Pháp"],
+                answer: 0,
+                explanation: "LC 10/1930 hẹp hòi chỉ tin công-nông. Việt Minh khắc phục điều này bằng cách tập hợp TẤT CẢ các giai cấp, tầng lớp yêu nước để đánh đuổi kẻ thù chung."
+            },
+            // ----- 25 CÂU CĐR 7: Chỉ thị Nhật Pháp bắn nhau & CMT8 -----
+            {
+                id: 151,
+                cdr: 7,
+                question: "Sự kiện nào diễn ra vào đêm 9/3/1945 tạo ra một cuộc khủng hoảng chính trị sâu sắc ở Đông Dương?",
+                options: ["Chiến tranh thế giới thứ hai kết thúc", "Quân Đồng Minh tiến vào Việt Nam", "Nhật đảo chính Pháp, độc chiếm Đông Dương", "Pháp tái chiếm Nam Kỳ"],
+                answer: 2,
+                explanation: "Đêm 9/3/1945, Nhật đảo chính Pháp, quân Pháp nhanh chóng đầu hàng Nhật."
+            },
+            {
+                id: 152,
+                cdr: 7,
+                question: "Chỉ thị 'Nhật - Pháp bắn nhau và hành động của chúng ta' được Ban Thường vụ Trung ương Đảng ban hành vào thời gian nào?",
+                options: ["9/3/1945", "12/3/1945", "19/8/1945", "2/9/1945"],
+                answer: 1,
+                explanation: "Chỉ thị được ban hành rất kịp thời vào ngày 12/3/1945, ngay sau khi sự kiện đảo chính diễn ra (9/3)."
+            },
+            {
+                id: 153,
+                cdr: 7,
+                question: "Theo Chỉ thị ngày 12/3/1945, Đảng xác định kẻ thù cụ thể, trước mắt và duy nhất của nhân dân Đông Dương lúc này là ai?",
+                options: ["Thực dân Pháp", "Đế quốc Mỹ", "Phát xít Nhật", "Phong kiến tay sai"],
+                answer: 2,
+                explanation: "Do Pháp đã đầu hàng Nhật, khẩu hiệu 'đánh đuổi phát xít Nhật - Pháp' được thay bằng 'đánh đuổi phát xít Nhật'."
+            },
+            {
+                id: 154,
+                cdr: 7,
+                question: "Chủ trương lớn nhất được đề ra trong Chỉ thị 'Nhật - Pháp bắn nhau...' là gì?",
+                options: ["Tiến hành Tổng khởi nghĩa ngay lập tức", "Phát động một cao trào kháng Nhật cứu nước mạnh mẽ làm tiền đề cho Tổng khởi nghĩa", "Thương lượng chia sẻ quyền lực với quân Nhật", "Rút lui vào rừng núi để bảo toàn lực lượng"],
+                answer: 1,
+                explanation: "Chủ trương: Phát động một cao trào kháng Nhật cứu nước mạnh mẽ nhằm làm tiền đề (bước đệm) cho cuộc tổng khởi nghĩa."
+            },
+            {
+                id: 155,
+                cdr: 7,
+                question: "Phương châm đấu tranh được Đảng đề ra trong thời kỳ tiền khởi nghĩa (sau Chỉ thị 12/3/1945) là gì?",
+                options: ["Đánh chính quy, trận địa chiến", "Đàm phán hòa bình kết hợp rải truyền đơn", "Phát động đình công bãi công toàn quốc", "Du kích, giải phóng từng vùng, mở rộng căn cứ địa cách mạng"],
+                answer: 3,
+                explanation: "Do lực lượng còn hạn chế, phương châm là đánh du kích, giải phóng dần từng vùng và mở rộng căn cứ."
+            },
+            {
+                id: 156,
+                cdr: 7,
+                question: "Giá trị hàng đầu của Chỉ thị 'Nhật - Pháp bắn nhau...' đối với cách mạng là gì?",
+                options: ["Thể hiện sự nhạy bén chiến lược, lãnh đạo sáng suốt và cực kỳ kịp thời của Đảng", "Kêu gọi được sự viện trợ lớn từ quân Đồng minh", "Chấm dứt hoàn toàn chế độ phong kiến", "Làm cho quân Pháp phải rút về nước"],
+                answer: 0,
+                explanation: "Giá trị: Sự nhạy bén chiến lược, lãnh đạo sáng suốt và vô cùng kịp thời trước biến động của lịch sử."
+            },
+            {
+                id: 157,
+                cdr: 7,
+                question: "Văn kiện nào đóng vai trò là 'kim chỉ nam' định hướng mọi hành động của Đảng và Việt Minh trong cao trào kháng Nhật cứu nước?",
+                options: ["Cương lĩnh chính trị đầu tiên", "Nghị quyết Trung ương 8 (1941)", "Chỉ thị 'Nhật - Pháp bắn nhau và hành động của chúng ta' (3/1945)", "Tuyên ngôn Độc lập"],
+                answer: 2,
+                explanation: "Chỉ thị N-P bắn nhau đóng vai trò kim chỉ nam định hướng mọi hành động trong cao trào kháng Nhật cứu nước."
+            },
+            {
+                id: 158,
+                cdr: 7,
+                question: "Chỉ thị 'Nhật - Pháp bắn nhau...' là bước đệm trực tiếp dẫn đến thắng lợi lịch sử nào?",
+                options: ["Khởi nghĩa Nam Kỳ", "Tổng khởi nghĩa Cách mạng Tháng Tám 1945", "Chiến thắng Điện Biên Phủ", "Chiến dịch Hồ Chí Minh"],
+                answer: 1,
+                explanation: "Chỉ thị này tạo tiền đề và trực tiếp dẫn đến thắng lợi của Tổng khởi nghĩa CMT8/1945."
+            },
+            {
+                id: 159,
+                cdr: 7,
+                question: "Về bản chất, Cách mạng Tháng Tám năm 1945 là cuộc cách mạng có tính chất gì?",
+                options: ["Một cuộc cách mạng xã hội chủ nghĩa", "Một cuộc cải cách dân chủ tư sản", "Một cuộc cách mạng giải phóng dân tộc điển hình", "Một cuộc chiến tranh nông dân"],
+                answer: 2,
+                explanation: "CMT8 là một cuộc cách mạng GPDT điển hình, tập trung hoàn thành nhiệm vụ hàng đầu là GPDT."
+            },
+            {
+                id: 160,
+                cdr: 7,
+                question: "Tính chất 'điển hình' của Cách mạng Tháng Tám năm 1945 được thể hiện trên những phương diện nào?",
+                options: ["Mục tiêu kinh tế, lực lượng công nhân, và viện trợ quốc tế", "Nhiệm vụ hàng đầu (GPDT), Lực lượng (toàn dân tộc) và Thành quả (nhà nước chung của toàn DT)", "Thời gian diễn ra ngắn, ít đổ máu, lãnh đạo ôn hòa", "Chỉ diễn ra ở thành thị, do trí thức lãnh đạo"],
+                answer: 1,
+                explanation: "Điển hình ở: nhiệm vụ (ưu tiên GPDT), lực lượng (toàn dân tộc) và thành quả (nhà nước của chung toàn DT)."
+            },
+            {
+                id: 161,
+                cdr: 7,
+                question: "Bên cạnh tính chất giải phóng dân tộc, Cách mạng Tháng Tám năm 1945 còn mang tính chất gì?",
+                options: ["Tính chất dân chủ mới", "Tính chất vô sản chuyên chính", "Tính chất phong kiến", "Tính chất quân phiệt"],
+                answer: 0,
+                explanation: "Ngoài tính GPDT, CMT8 còn có tính chất dân chủ mới (giải quyết một số quyền lợi cho nông dân, xóa bỏ phong kiến)."
+            },
+            {
+                id: 162,
+                cdr: 7,
+                question: "Đối với lịch sử Việt Nam, Cách mạng Tháng Tám năm 1945 mang lại kết quả vĩ đại nào?",
+                options: ["Đập tan ách thống trị của chủ nghĩa đế quốc, chấm dứt chế độ quân chủ chuyên chế", "Thay thế thực dân Pháp bằng phát xít Nhật", "Đưa nước ta từ XHCN lên Cộng sản chủ nghĩa", "Thành lập nhà nước liên bang Đông Dương"],
+                answer: 0,
+                explanation: "CMT8 đập tan xiềng xích nô lệ và phong kiến, chấm dứt chế độ quân chủ chuyên chế."
+            },
+            {
+                id: 163,
+                cdr: 7,
+                question: "Thắng lợi của Cách mạng Tháng Tám năm 1945 đã đưa nhân dân Việt Nam từ thân phận nô lệ lên địa vị nào?",
+                options: ["Người làm thuê tự do", "Người chủ đất nước, quyết định vận mệnh của mình", "Giai cấp thống trị các nước láng giềng", "Thần dân của nhà nước phong kiến mới"],
+                answer: 1,
+                explanation: "Đổi đời cho nhân dân: đưa từ thân phận nô lệ lên địa vị người chủ đất nước."
+            },
+            {
+                id: 164,
+                cdr: 7,
+                question: "Nhà nước được thành lập sau Cách mạng Tháng Tám năm 1945 có tên gọi là gì?",
+                options: ["Cộng hòa Xã hội Chủ nghĩa Việt Nam", "Nhà nước Công Nông", "Việt Nam Dân chủ Cộng hòa", "Quốc gia Việt Nam"],
+                answer: 2,
+                explanation: "Lập nên nước Việt Nam Dân chủ Cộng hòa, nhà nước của nhân dân đầu tiên ở Đông Nam Á."
+            },
+            {
+                id: 165,
+                cdr: 7,
+                question: "Đối với hệ thống tổ chức Đảng, thắng lợi của Cách mạng Tháng Tám đánh dấu bước thay đổi vị thế nào?",
+                options: ["Đảng Cộng sản Đông Dương từ hoạt động bí mật trở thành một đảng cầm quyền", "Đảng đổi tên thành Đảng Lao động", "Đảng giải tán để thành lập chính phủ liên hiệp", "Đảng chuyển trụ sở sang Liên Xô"],
+                answer: 0,
+                explanation: "Khẳng định vị thế: ĐCS Đông Dương từ hoạt động bí mật đã trở thành một đảng cầm quyền."
+            },
+            {
+                id: 166,
+                cdr: 7,
+                question: "Đối với quốc tế, Cách mạng Tháng Tám năm 1945 của Việt Nam mang ý nghĩa gì to lớn?",
+                options: ["Là cuộc cách mạng tư sản đầu tiên ở châu Á", "Là cuộc cách mạng giải phóng dân tộc đầu tiên giành thắng lợi ở một nước thuộc địa, mở đầu cho sự tan rã của CNTD cũ", "Chấm dứt hoàn toàn Chiến tranh thế giới thứ hai", "Làm sụp đổ hệ thống tư bản chủ nghĩa"],
+                answer: 1,
+                explanation: "GPDT đầu tiên giành thắng lợi ở một nước thuộc địa, đột phá hệ thống thuộc địa, mở đầu cho sự tan rã của CNTD cũ."
+            },
+            {
+                id: 167,
+                cdr: 7,
+                question: "Sự thành công của Cách mạng Tháng Tám (1945) đã chứng minh tính đúng đắn của luận điểm nào do Nguyễn Ái Quốc đề ra?",
+                options: ["Cách mạng thuộc địa phải chờ đợi cách mạng vô sản ở chính quốc", "Cách mạng giải phóng dân tộc ở thuộc địa hoàn toàn có thể chủ động giành thắng lợi trước cách mạng vô sản ở chính quốc", "Chỉ có đấu tranh nghị trường mới giành được độc lập", "Không cần xây dựng liên minh công nông"],
+                answer: 1,
+                explanation: "Chứng minh luận điểm sáng tạo của Bác: CM GPDT ở thuộc địa có thể nổ ra và giành thắng lợi trước CMVS ở chính quốc."
+            },
+            {
+                id: 168,
+                cdr: 7,
+                question: "Bài học kinh nghiệm về 'Chỉ đạo chiến lược' được Đảng rút ra sau Cách mạng Tháng Tám là gì?",
+                options: ["Luôn ưu tiên cách mạng ruộng đất lên hàng đầu", "Giương cao ngọn cờ GPDT, đặt nhiệm vụ độc lập dân tộc lên hàng đầu", "Không kết hợp hai nhiệm vụ dân tộc và dân chủ", "Từ bỏ phương pháp bạo lực"],
+                answer: 1,
+                explanation: "Bài học chỉ đạo chiến lược: giương cao ngọn cờ GPDT, đặt nhiệm vụ này lên hàng đầu."
+            },
+            {
+                id: 169,
+                cdr: 7,
+                question: "Trong việc giải quyết mối quan hệ giữa độc lập dân tộc và cách mạng ruộng đất (giai đoạn 1939-1945), Đảng đã áp dụng chiến thuật nào?",
+                options: ["Thực hiện triệt để cả hai cùng một lúc", "Tạm gác nhiệm vụ cách mạng ruộng đất, thực hiện từng bước để phục vụ nhiệm vụ chống đế quốc", "Chỉ làm cách mạng ruộng đất, bỏ qua chống Pháp", "Chờ quyết định của Quốc tế Cộng sản"],
+                answer: 1,
+                explanation: "Đảng tạm gác cách mạng ruộng đất, chỉ thực hiện từng bước (giảm tô, giảm tức) để lôi kéo các lực lượng phục vụ chống đế quốc."
+            },
+            {
+                id: 170,
+                cdr: 7,
+                question: "Bài học về 'Xây dựng lực lượng' trong Cách mạng Tháng Tám là gì?",
+                options: ["Chỉ dựa vào lực lượng vũ trang chủ lực", "Lấy liên minh công - nông làm cơ sở, tập hợp mọi lực lượng yêu nước vào Mặt trận dân tộc thống nhất rộng rãi", "Loại trừ giai cấp tư sản và địa chủ ra khỏi cách mạng", "Chỉ dựa vào tầng lớp trí thức"],
+                answer: 1,
+                explanation: "Lấy liên minh công nông làm cơ sở, khơi dậy tinh thần dân tộc và tập hợp rộng rãi vào mặt trận dân tộc thống nhất (Việt Minh)."
+            },
+            {
+                id: 171,
+                cdr: 7,
+                question: "Về 'Phương pháp cách mạng', Cách mạng Tháng Tám kết hợp chặt chẽ giữa các hình thức đấu tranh nào?",
+                options: ["Chỉ sử dụng đấu tranh chính trị", "Chỉ sử dụng đấu tranh vũ trang", "Đấu tranh chính trị và đấu tranh vũ trang, từ khởi nghĩa từng phần chớp thời cơ tiến lên Tổng khởi nghĩa", "Đấu tranh ngoại giao và đấu tranh kinh tế"],
+                answer: 2,
+                explanation: "Nắm vững bạo lực CM: kết hợp chặt chẽ giữa đấu tranh chính trị và đấu tranh vũ trang, từ khởi nghĩa từng phần tiến lên tổng khởi nghĩa."
+            },
+            {
+                id: 172,
+                cdr: 7,
+                question: "Đảng Cộng sản Đông Dương đóng vai trò gì trong Cách mạng Tháng Tám 1945?",
+                options: ["Là một tổ chức tham mưu cho chính phủ Pháp", "Là lực lượng tiên phong, hạt nhân lãnh đạo toàn thể dân tộc đứng lên giành chính quyền", "Chỉ là một tổ chức quần chúng bình thường", "Chỉ phụ trách công tác hậu cần"],
+                answer: 1,
+                explanation: "Đảng vững mạnh về chính trị, tư tưởng, gắn bó mật thiết với quần chúng, là lực lượng lãnh đạo trực tiếp đưa CMT8 đến thắng lợi."
+            },
+            {
+                id: 173,
+                cdr: 7,
+                question: "Trong bản 'Tuyên ngôn Độc lập' (2/9/1945), nhà nước Việt Nam Dân chủ Cộng hòa được tuyên bố là nhà nước của ai?",
+                options: ["Của riêng giai cấp công nhân", "Của giai cấp tư sản", "Nhà nước chung của toàn thể dân tộc Việt Nam", "Của Mặt trận Việt Minh"],
+                answer: 2,
+                explanation: "Theo định hướng từ Hội nghị 8 (5/1941) và thực tiễn CMT8, VNDCCH là nhà nước 'của chung toàn dân tộc'."
+            },
+            {
+                id: 174,
+                cdr: 7,
+                question: "Yếu tố quyết định chớp đúng 'thời cơ' trong Cách mạng Tháng Tám là gì?",
+                options: ["Quân Pháp đánh bại quân Nhật", "Sự nhạy bén của Đảng khi dự kiến và nắm bắt chính xác thời cơ (Nhật đầu hàng Đồng minh) để phát động Tổng khởi nghĩa", "Nhật Bản tự nguyện trao trả độc lập", "Liên Xô tiến quân vào Việt Nam"],
+                answer: 1,
+                explanation: "Bài học kinh nghiệm chỉ rõ sự nhạy bén, chớp đúng thời cơ khi điều kiện chủ quan đã sẵn sàng và khách quan (Nhật đầu hàng) xuất hiện."
+            },
+            {
+                id: 175,
+                cdr: 7,
+                question: "Sau thắng lợi của Cách mạng Tháng Tám 1945, nhân dân Việt Nam bước vào kỷ nguyên mới nào?",
+                options: ["Kỷ nguyên thống trị của giai cấp phong kiến kiểu mới", "Kỷ nguyên đấu tranh giai cấp gay gắt", "Kỷ nguyên độc lập, tự do và hướng tới chủ nghĩa xã hội", "Kỷ nguyên toàn cầu hóa kinh tế"],
+                answer: 2,
+                explanation: "CMT8 mở ra kỷ nguyên mới: Kỷ nguyên độc lập, tự do và hướng tới chủ nghĩa xã hội."
+            },
+
+            // ----- 25 CÂU SO SÁNH CHUYÊN SÂU: Cương lĩnh (2/1930) vs Luận cương (10/1930) -----
+            {
+                id: 176,
+                cdr: 5,
+                question: "[SO SÁNH] Điểm tương đồng lớn nhất về 'Phương hướng chiến lược' giữa Cương lĩnh đầu tiên (2/1930) và Luận cương chính trị (10/1930) là gì?",
+                options: ["Cả hai đều xác định tiến hành cách mạng tư sản dân quyền, bỏ qua tư bản chủ nghĩa để đi tới xã hội cộng sản", "Cả hai đều xác định dừng lại ở giai đoạn cách mạng dân chủ tư sản", "Cả hai đều chủ trương liên minh với Pháp để chống Nhật", "Cả hai đều ưu tiên chia ruộng đất trước tiên"],
+                answer: 0,
+                explanation: "Giống nhau cốt lõi về chiến lược: Đều làm CM tư sản dân quyền, bỏ qua TBCN tiến thẳng lên XHCS."
+            },
+            {
+                id: 177,
+                cdr: 5,
+                question: "[SO SÁNH] Về mặt 'Giai cấp lãnh đạo cách mạng', hai văn kiện (2/1930 và 10/1930) có quan điểm như thế nào?",
+                options: ["Cương lĩnh giao cho tiểu tư sản; Luận cương giao cho công nhân", "Cả hai đều khẳng định sự lãnh đạo tuyệt đối của Đảng Cộng sản - đội tiên phong của giai cấp vô sản", "Cương lĩnh giao cho liên minh công-nông; Luận cương giao cho Đảng", "Khác nhau hoàn toàn"],
+                answer: 1,
+                explanation: "Giống nhau: Đều khẳng định điều kiện cốt yếu cho thắng lợi là sự lãnh đạo của Đảng Cộng sản (đội tiên phong của vô sản)."
+            },
+            {
+                id: 178,
+                cdr: 5,
+                question: "[SO SÁNH] Cả Cương lĩnh 2/1930 và Luận cương 10/1930 đều thống nhất quan điểm gì về 'Phương pháp cách mạng'?",
+                options: ["Sử dụng bạo lực cách mạng của quần chúng, không được thỏa hiệp", "Chủ trương đấu tranh ngoại giao là chủ yếu", "Kêu gọi bãi công ôn hòa", "Dựa vào sức mạnh quân sự của nước ngoài"],
+                answer: 0,
+                explanation: "Giống nhau: Đều quán triệt việc sử dụng bạo lực cách mạng của quần chúng để đánh đổ chính quyền địch, không thỏa hiệp."
+            },
+            {
+                id: 179,
+                cdr: 5,
+                question: "[SO SÁNH] Về 'Quan hệ quốc tế', cả hai văn kiện năm 1930 đều nhận định cách mạng Việt Nam/Đông Dương có vị trí như thế nào?",
+                options: ["Là một phong trào biệt lập, tự cung tự cấp", "Là một bộ phận của cách mạng thế giới", "Chỉ là vấn đề nội bộ của Đế quốc Pháp", "Là bộ phận của khối Tư bản chủ nghĩa"],
+                answer: 1,
+                explanation: "Giống nhau: Nhận định cách mạng VN/Đông Dương là 1 bộ phận của cách mạng thế giới."
+            },
+            {
+                id: 180,
+                cdr: 5,
+                question: "[SO SÁNH] Sự KHÁC BIỆT cốt lõi nhất gây ra nhiều hệ lụy sau này giữa Cương lĩnh 2/1930 và Luận cương 10/1930 nằm ở tiêu chí nào?",
+                options: ["Xác định tên Đảng", "Nhận thức về Phương pháp cách mạng (bạo lực hay ôn hòa)", "Xác định Nhiệm vụ ưu tiên (Giải phóng dân tộc hay Giải phóng giai cấp) và Lực lượng cách mạng", "Xác định mục tiêu cuối cùng (CNXH hay TBCN)"],
+                answer: 2,
+                explanation: "Sự khác biệt lớn nhất và gây tranh cãi/hạn chế nằm ở việc xác định Nhiệm vụ ưu tiên (Dân tộc vs Giai cấp) và Lực lượng cách mạng (Rộng rãi vs Hẹp hòi)."
+            },
+            {
+                id: 181,
+                cdr: 5,
+                question: "[SO SÁNH] Trong việc xác định 'Nhiệm vụ cách mạng', Cương lĩnh chính trị (2/1930) của Nguyễn Ái Quốc chủ trương gì?",
+                options: ["Ưu tiên đánh đổ phong kiến, chia ruộng đất cho dân cày", "Ưu tiên giải phóng dân tộc, đánh đổ đế quốc Pháp giành độc lập hoàn toàn", "Ưu tiên phát triển kinh tế tư bản", "Thực hiện đồng thời và ngang bằng hai nhiệm vụ chống Pháp và chống Phong kiến"],
+                answer: 1,
+                explanation: "Cương lĩnh 2/1930: Ưu tiên GPDT, ưu tiên đánh đổ đế quốc Pháp giành độc lập (nhiệm vụ dân tộc hàng đầu)."
+            },
+            {
+                id: 182,
+                cdr: 5,
+                question: "[SO SÁNH] Trái ngược với Cương lĩnh, Luận cương chính trị (10/1930) của Trần Phú lại xác định 'Nhiệm vụ cốt lõi' là gì?",
+                options: ["Ưu tiên giải phóng dân tộc (đánh đuổi Pháp)", "Ưu tiên giải phóng giai cấp, coi 'thổ địa cách mạng' (chia ruộng đất) là cái cốt", "Chỉ tập trung xây dựng Đảng", "Liên minh với tư sản Pháp"],
+                answer: 1,
+                explanation: "Luận cương 10/1930: Ưu tiên giải phóng giai cấp, coi thổ địa cách mạng là cái cốt của CM tư sản dân quyền."
+            },
+            {
+                id: 183,
+                cdr: 5,
+                question: "[SO SÁNH] Vì sao sự khác biệt về 'Nhiệm vụ cách mạng' (GPDT >< GPGC) lại làm cho Luận cương 10/1930 bị đánh giá là có hạn chế?",
+                options: ["Vì nó quá hiền hòa với thực dân Pháp", "Vì nó không nhìn thấy mâu thuẫn bao trùm và cấp bách nhất của xã hội thuộc địa lúc bấy giờ là mâu thuẫn dân tộc", "Vì nông dân không muốn có ruộng đất", "Vì nó bị ảnh hưởng bởi tư sản"],
+                answer: 1,
+                explanation: "Hạn chế của Luận cương là không đặt đúng vị trí nhiệm vụ (không thấy được mâu thuẫn chủ yếu là mâu thuẫn dân tộc cần giải quyết trước)."
+            },
+            {
+                id: 184,
+                cdr: 5,
+                question: "[SO SÁNH] Về mặt 'Lực lượng cách mạng', Cương lĩnh (2/1930) của Nguyễn Ái Quốc thể hiện tư tưởng gì?",
+                options: ["Đấu tranh giai cấp triệt để, loại bỏ mọi thành phần không phải là vô sản", "Chủ trương đại đoàn kết, liên minh rộng rãi với tiểu tư sản, trí thức, trung lập phú nông, tư bản...", "Chỉ tin tưởng vào giai cấp nông dân", "Chỉ dựa vào quân đội"],
+                answer: 1,
+                explanation: "Cương lĩnh 2/1930: Chủ trương đại đoàn kết, liên minh rộng rãi với mọi lực lượng yêu nước."
+            },
+            {
+                id: 185,
+                cdr: 5,
+                question: "[SO SÁNH] Ngược lại, quan điểm về 'Lực lượng cách mạng' trong Luận cương (10/1930) của Trần Phú bị đánh giá là:",
+                options: ["Giáo điều, hẹp hòi vì chỉ tin vào công nhân và nông dân, phủ nhận khả năng cách mạng của các giai tầng khác", "Quá rộng rãi, thu nạp cả thực dân Pháp", "Chỉ tập trung vào tầng lớp tinh hoa trí thức", "Phụ thuộc vào viện trợ quốc tế"],
+                answer: 0,
+                explanation: "Luận cương 10/1930: Hẹp hòi vì chỉ tin vào công-nông, chưa thấy được khả năng CM của phong kiến, tư sản, tiểu tư sản yêu nước."
+            },
+            {
+                id: 186,
+                cdr: 5,
+                question: "[SO SÁNH] Đối với tầng lớp 'tiểu tư sản, trí thức', hai văn kiện có thái độ ứng xử khác nhau như thế nào?",
+                options: ["Cương lĩnh muốn tiêu diệt; Luận cương muốn liên minh", "Cương lĩnh chủ trương hết sức liên lạc để kéo họ vào phe vô sản; Luận cương không đánh giá cao và bỏ qua họ", "Cả hai đều muốn họ làm lãnh đạo", "Cả hai đều coi họ là kẻ thù chính"],
+                answer: 1,
+                explanation: "Bác Hồ (Cương lĩnh) chủ trương hết sức liên lạc kéo tiểu tư sản, trí thức vào phe CM. Trần Phú (Luận cương) bỏ qua họ vì cho rằng họ hay dao động."
+            },
+            {
+                id: 187,
+                cdr: 5,
+                question: "[SO SÁNH] Sự khác biệt trong nhận thức về thái độ của 'Tư bản An Nam (tư sản dân tộc), địa chủ nhỏ' giữa hai văn kiện là gì?",
+                options: ["Cương lĩnh chủ trương lợi dụng, trung lập họ; Luận cương coi họ là đối tượng của cách mạng giai cấp cần đánh đổ", "Cương lĩnh coi họ là kẻ thù số 1; Luận cương coi họ là bạn đồng minh", "Cả hai đều muốn chia ruộng đất của họ ngay lập tức", "Cả hai đều tôn họ lên làm lực lượng nòng cốt"],
+                answer: 0,
+                explanation: "Cương lĩnh: lợi dụng hoặc làm cho họ trung lập. Luận cương: xác định mâu thuẫn giai cấp gay gắt nên loại trừ họ khỏi động lực CM."
+            },
+            {
+                id: 188,
+                cdr: 5,
+                question: "[SO SÁNH] Luận điểm: 'Trong một nước thuộc địa, nếu mâu thuẫn dân tộc không được giải quyết thì mâu thuẫn giai cấp cũng không thể giải quyết triệt để' phản ánh tư tưởng của văn kiện nào?",
+                options: ["Luận cương chính trị (10/1930)", "Chỉ thị Nhật Pháp bắn nhau", "Cương lĩnh chính trị đầu tiên (2/1930)", "Đại hội Đảng lần thứ I"],
+                answer: 2,
+                explanation: "Đây là cơ sở triết học trong tư tưởng Hồ Chí Minh (Cương lĩnh 2/1930), luôn đặt GPDT lên trên hết."
+            },
+            {
+                id: 189,
+                cdr: 5,
+                question: "[SO SÁNH] Luận điểm: 'Chỉ có giải quyết tận gốc vấn đề ruộng đất cho nông dân thì mới huy động được sức mạnh đánh đổ đế quốc' phản ánh tư duy của văn kiện nào?",
+                options: ["Cương lĩnh chính trị (2/1930)", "Đường Kách mệnh", "Luận cương chính trị (10/1930)", "Tuyên ngôn Độc lập"],
+                answer: 2,
+                explanation: "Đây là tư duy tả khuynh, nhấn mạnh 'thổ địa cách mạng là cái cốt' của Trần Phú trong Luận cương 10/1930."
+            },
+            {
+                id: 190,
+                cdr: 5,
+                question: "[SO SÁNH] Văn kiện nào được đánh giá là ĐÚNG ĐẮN, SÁNG TẠO và PHÙ HỢP hoàn toàn với thực tiễn đặc thù của xã hội Việt Nam năm 1930?",
+                options: ["Luận cương chính trị tháng 10/1930", "Cương lĩnh chính trị đầu tiên tháng 2/1930", "Nghị quyết Đại hội I tháng 3/1935", "Chỉ thị thành lập Đảng Cộng sản Đông Dương"],
+                answer: 1,
+                explanation: "Cương lĩnh 2/1930 của Bác được đánh giá là vạch ra đường lối đúng đắn, sáng tạo, phản ánh chính xác quy luật khách quan của xã hội VN."
+            },
+            {
+                id: 191,
+                cdr: 5,
+                question: "[SO SÁNH] Văn kiện nào vấp phải sai lầm do 'áp dụng máy móc, giáo điều' lý luận của Quốc tế Cộng sản vào một nước thuộc địa?",
+                options: ["Cương lĩnh chính trị tháng 2/1930", "Chính cương vắn tắt", "Sách lược vắn tắt", "Luận cương chính trị tháng 10/1930"],
+                answer: 3,
+                explanation: "Luận cương 10/1930 bị đánh giá là giáo điều, máy móc do chịu ảnh hưởng tư tưởng của QTCS lúc bấy giờ."
+            },
+            {
+                id: 192,
+                cdr: 5,
+                question: "[SO SÁNH] Tại sao Quốc tế Cộng sản (QTCS) lại ủng hộ Luận cương 10/1930 hơn Cương lĩnh 2/1930 trong giai đoạn đầu?",
+                options: ["Vì Trần Phú là người Pháp", "Vì QTCS lúc đó đề cao đấu tranh giai cấp trên toàn thế giới và xem nhẹ yếu tố dân tộc đặc thù ở các nước thuộc địa", "Vì Bác Hồ từ chối nhận viện trợ", "Vì Luận cương 10/1930 chủ trương đấu tranh ôn hòa"],
+                answer: 1,
+                explanation: "QTCS lúc bấy giờ bị ảnh hưởng bởi khuynh hướng tả khuynh, đề cao đấu tranh giai cấp (như Luận cương) và đánh giá thấp vấn đề dân tộc ở thuộc địa (như tư tưởng của Bác)."
+            },
+            {
+                id: 193,
+                cdr: 5,
+                question: "[SO SÁNH] Quá trình từ năm 1936 đến 1941 (Các Hội nghị TW 6, 7, 8) thực chất là quá trình Đảng làm gì đối với 2 văn kiện này?",
+                options: ["Dần dần từ bỏ Cương lĩnh 2/1930 để tuân thủ hoàn toàn Luận cương 10/1930", "Dần dần khắc phục những hạn chế của Luận cương 10/1930 để trở về với tư tưởng đúng đắn của Cương lĩnh 2/1930", "Sáp nhập 2 văn kiện thành một bản Hiến pháp", "Loại bỏ cả 2 văn kiện để viết một Cương lĩnh mới hoàn toàn"],
+                answer: 1,
+                explanation: "Quá trình 1936-1941 là quá trình chuyển hướng chiến lược, khắc phục dần sai lầm (đưa GPDT lên đầu, mở rộng Mặt trận) để trở lại đúng với tinh thần Cương lĩnh 2/1930."
+            },
+            {
+                id: 194,
+                cdr: 5,
+                question: "[SO SÁNH] Sự kiện nào đánh dấu việc Đảng ĐÃ KHẮC PHỤC TRIỆT ĐỂ hoàn toàn những hạn chế của Luận cương 10/1930?",
+                options: ["Hội nghị Trung ương 6 (11/1939)", "Hội nghị Trung ương 7 (11/1940)", "Hội nghị Trung ương 8 (5/1941) do Nguyễn Ái Quốc chủ trì", "Đại hội Đảng lần II (1951)"],
+                answer: 2,
+                explanation: "HN 8 (5/1941) do chính Bác chủ trì đã khắc phục triệt để hạn chế của LC 10/1930, hoàn chỉnh đường lối CM GPDT (tạm gác thổ địa, lập Mặt trận rộng rãi)."
+            },
+            {
+                id: 195,
+                cdr: 5,
+                question: "[SO SÁNH] Khẩu hiệu 'Đánh đổ địa chủ, chia ruộng đất cho dân cày' xuất phát từ tinh thần của văn kiện nào và bị tạm gác lại ở hội nghị nào?",
+                options: ["Xuất phát từ Cương lĩnh 2/1930; bị gác lại ở Đại hội I (1935)", "Xuất phát từ Luận cương 10/1930 (ưu tiên thổ địa); bị tạm gác lại từ Hội nghị TW 6 (1939) và TW 8 (1941)", "Xuất phát từ Chỉ thị 12/3; bị gác lại ở Tuyên ngôn Độc lập", "Xuất phát từ Đường Kách mệnh; bị gác lại ở Hội nghị 10/1930"],
+                answer: 1,
+                explanation: "Khẩu hiệu chia ruộng đất mang tinh thần GPGC của Luận cương 10/1930. Để tập trung GPDT, Đảng đã tạm gác nó lại từ HN6 và triệt để gác lại ở HN8."
+            },
+            {
+                id: 196,
+                cdr: 5,
+                question: "[SO SÁNH] Về phạm vi giải quyết vấn đề dân tộc, Cương lĩnh 2/1930 và Luận cương 10/1930 có sự khác biệt nào?",
+                options: ["Cương lĩnh: GPDT Việt Nam; Luận cương: GPDT trên toàn Đông Dương chung", "Cương lĩnh: GPDT toàn Đông Dương; Luận cương: GPDT Việt Nam", "Cương lĩnh: Liên bang Đông Dương; Luận cương: Tự trị thuộc Pháp", "Không có sự khác biệt"],
+                answer: 0,
+                explanation: "Cương lĩnh (Tên ĐCSVN) tập trung giải quyết ở Việt Nam. Luận cương (Tên ĐCSĐD) chủ trương giải quyết chung trên toàn Đông Dương."
+            },
+            {
+                id: 197,
+                cdr: 5,
+                question: "[SO SÁNH] Quyết định thành lập 'Mặt trận Việt Minh' (1941) là sự trở lại mạnh mẽ của tư tưởng nào trong Cương lĩnh 2/1930?",
+                options: ["Tư tưởng sử dụng bạo lực cách mạng", "Tư tưởng đại đoàn kết toàn dân tộc, tập hợp mọi lực lượng yêu nước chống kẻ thù chung", "Tư tưởng tiến lên chủ nghĩa cộng sản", "Tư tưởng cách mạng điền địa"],
+                answer: 1,
+                explanation: "Việt Minh tập hợp RỘNG RÃI mọi thành phần yêu nước, thể hiện sự trở lại mạnh mẽ của tư tưởng đại đoàn kết trong Cương lĩnh 2/1930 (trái ngược với sự hẹp hòi của LC 10/1930)."
+            },
+            {
+                id: 198,
+                cdr: 5,
+                question: "[SO SÁNH] Nếu xem xét về 'Động lực cách mạng', Cương lĩnh 2/1930 coi giai cấp công nhân và nông dân là gì?",
+                options: ["Là toàn bộ lực lượng cách mạng, không cần ai khác", "Là lực lượng nòng cốt (gốc) của cách mạng, trên cơ sở đó liên minh với các tầng lớp khác", "Chỉ là lực lượng phụ", "Là lực lượng cần được trung lập"],
+                answer: 1,
+                explanation: "Trong Cương lĩnh, công-nông là gốc/nòng cốt, nhưng Cương lĩnh vẫn thu hút/liên lạc rộng rãi với tiểu tư sản, trí thức... (LC 10/1930 thì chỉ coi công-nông là toàn bộ động lực)."
+            },
+            {
+                id: 199,
+                cdr: 5,
+                question: "[SO SÁNH] Tên gọi của hai văn kiện có sự khác biệt. Cương lĩnh do Nguyễn Ái Quốc soạn thảo có tên đầy đủ là gì?",
+                options: ["Luận cương chánh trị của Đảng Cộng sản Đông Dương", "Chính cương vắn tắt, Sách lược vắn tắt, Chương trình tóm tắt, Điều lệ vắn tắt (gọi chung là Cương lĩnh chính trị đầu tiên)", "Tuyên ngôn của Đảng Cộng sản", "Bản án chế độ thực dân"],
+                answer: 1,
+                explanation: "Văn kiện do Bác soạn thảo thông qua tháng 2/1930 gồm Chính cương vắn tắt, Sách lược vắn tắt... gọi chung là Cương lĩnh chính trị đầu tiên."
+            },
+            {
+                id: 200,
+                cdr: 5,
+                question: "[SO SÁNH] Bài học lớn nhất rút ra từ sự khác biệt giữa Cương lĩnh 2/1930 và Luận cương 10/1930 đối với tiến trình cách mạng Việt Nam là gì?",
+                options: ["Chỉ nên nghe theo chỉ đạo từ bên ngoài", "Sự thành công của cách mạng phụ thuộc vào việc độc quyền lãnh đạo của trí thức", "Đường lối cách mạng phải kết hợp nhuần nhuyễn lý luận Mác-Lênin với thực tiễn đặc thù của dân tộc, luôn giương cao ngọn cờ giải phóng dân tộc", "Cách mạng vô sản không phù hợp với Việt Nam"],
+                answer: 2,
+                explanation: "Bài học cốt lõi: Lý luận Mác-Lênin phải được vận dụng sáng tạo vào thực tiễn VN (như Bác đã làm), không được giáo điều máy móc (như LC 10/1930), và phải luôn giương cao ngọn cờ Độc lập dân tộc."
+            }
+        ];
+
+        // ==========================================
+        // LOGIC ỨNG DỤNG (STATE & FUNCTIONS)
+        // ==========================================
+        const app = {
+            currentUser: null,
+            userAnswers: {},
+
+            // Khởi tạo
+            init: function () {
+                this.showView('view-login');
+            },
+
+            // Chuyển đổi màn hình
+            showView: function (viewId) {
+                document.querySelectorAll('main > div').forEach(el => el.classList.add('hidden-view'));
+                document.getElementById(viewId).classList.remove('hidden-view');
+                window.scrollTo(0, 0);
+            },
+
+            // Đăng nhập
+            login: function (e) {
+                e.preventDefault();
+                const mssv = document.getElementById('mssv-input').value.trim();
+                if (!mssv) return;
+
+                this.currentUser = mssv.toUpperCase();
+                document.getElementById('display-mssv').innerText = this.currentUser;
+                document.getElementById('user-info').classList.remove('hidden');
+                document.getElementById('user-info').classList.add('flex');
+
+                this.renderHistory();
+                this.showView('view-dashboard');
+            },
+
+            // Đăng xuất
+            logout: function () {
+                this.currentUser = null;
+                document.getElementById('mssv-input').value = '';
+                document.getElementById('user-info').classList.add('hidden');
+                document.getElementById('user-info').classList.remove('flex');
+                this.showView('view-login');
+            },
+
+            // Lấy lịch sử
+            getHistory: function () {
+                const db = JSON.parse(localStorage.getItem('lms_lsd_history')) || {};
+                return db[this.currentUser] || [];
+            },
+
+            // Lưu lịch sử
+            saveHistory: function (score) {
+                const db = JSON.parse(localStorage.getItem('lms_lsd_history')) || {};
+                if (!db[this.currentUser]) db[this.currentUser] = [];
+
+                db[this.currentUser].push({
+                    date: new Date().toLocaleString('vi-VN'),
+                    score: score,
+                    total: questionsData.length
+                });
+
+                localStorage.setItem('lms_lsd_history', JSON.stringify(db));
+            },
+
+            // Render lịch sử
+            renderHistory: function () {
+                const history = this.getHistory();
+                const container = document.getElementById('history-container');
+
+                if (history.length === 0) {
+                    container.innerHTML = '<p class="text-gray-500 italic p-4 bg-gray-50 rounded">Chưa có lịch sử làm bài. Hãy bắt đầu ngay!</p>';
+                    return;
+                }
+
+                const revHistory = [...history].reverse();
+                let tableHtml = `
+                    <table class="min-w-full bg-white border border-gray-200 rounded-lg overflow-hidden">
+                        <thead class="bg-blue-50 text-blue-800">
+                            <tr>
+                                <th class="py-3 px-4 text-left font-semibold">Lần thi</th>
+                                <th class="py-3 px-4 text-left font-semibold">Thời gian</th>
+                                <th class="py-3 px-4 text-left font-semibold">Điểm số</th>
+                                <th class="py-3 px-4 text-left font-semibold">Đánh giá</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-200">
+                `;
+
+                revHistory.forEach((h, index) => {
+                    const percent = (h.score / h.total) * 100;
+                    let badge = '<span class="px-2 py-1 bg-red-100 text-red-800 rounded text-xs font-bold">Chưa Đạt</span>';
+                    if (percent >= 80) badge = '<span class="px-2 py-1 bg-green-100 text-green-800 rounded text-xs font-bold">Giỏi</span>';
+                    else if (percent >= 50) badge = '<span class="px-2 py-1 bg-yellow-100 text-yellow-800 rounded text-xs font-bold">Đạt</span>';
+
+                    tableHtml += `
+                        <tr class="hover:bg-gray-50">
+                            <td class="py-3 px-4">${history.length - index}</td>
+                            <td class="py-3 px-4 text-gray-600">${h.date}</td>
+                            <td class="py-3 px-4 font-bold ${percent >= 50 ? 'text-green-600' : 'text-red-600'}">${h.score}/${h.total}</td>
+                            <td class="py-3 px-4">${badge}</td>
+                        </tr>
+                    `;
+                });
+                tableHtml += `</tbody></table>`;
+                container.innerHTML = tableHtml;
+            },
+
+            // Về Dashboard
+            goDashboard: function () {
+                this.renderHistory();
+                this.showView('view-dashboard');
+            },
+
+            // Bắt đầu làm bài
+            startQuiz: function () {
+                this.userAnswers = {};
+                const container = document.getElementById('questions-container');
+                container.innerHTML = '';
+
+                questionsData.forEach((q, index) => {
+                    let optionsHtml = '';
+                    q.options.forEach((opt, optIndex) => {
+                        optionsHtml += `
+                            <label class="flex items-start p-3 border rounded-lg cursor-pointer hover:bg-blue-50 transition mb-2">
+                                <input type="radio" name="q${q.id}" value="${optIndex}" class="mt-1 w-4 h-4 text-blue-600 focus:ring-blue-500" onchange="app.selectAnswer(${q.id}, ${optIndex})">
+                                <span class="ml-3 text-gray-700">${opt}</span>
+                            </label>
+                        `;
+                    });
+
+                    const qHtml = `
+                        <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200" id="qbox-${q.id}">
+                            <div class="flex gap-2 items-center mb-4">
+                                <span class="bg-blue-600 text-white font-bold w-8 h-8 flex items-center justify-center rounded-full shrink-0">${index + 1}</span>
+                                <h3 class="text-lg font-semibold text-gray-800">${q.question}</h3>
+                            </div>
+                            <div class="pl-10">
+                                ${optionsHtml}
+                            </div>
+                        </div>
+                    `;
+                    container.innerHTML += qHtml;
+                });
+
+                this.showView('view-quiz');
+            },
+
+            selectAnswer: function (qId, optIndex) {
+                this.userAnswers[qId] = optIndex;
+            },
+
+            // Nộp bài & chấm điểm
+            submitQuiz: function () {
+                const answeredCount = Object.keys(this.userAnswers).length;
+                if (answeredCount < questionsData.length) {
+                    if (!confirm(`Bạn mới làm ${answeredCount}/${questionsData.length} câu. Bạn có chắc chắn muốn nộp bài không?`)) {
+                        return;
+                    }
+                }
+
+                let score = 0;
+                const reviewContainer = document.getElementById('review-container');
+                reviewContainer.innerHTML = '';
+
+                questionsData.forEach((q, index) => {
+                    const userSelected = this.userAnswers[q.id];
+                    const isCorrect = userSelected == q.answer;
+
+                    if (isCorrect) score++;
+
+                    // Build HTML hiển thị rõ ràng ĐÚNG (XANH), SAI (ĐỎ), KHÔNG CHỌN (XÁM)
+                    let optionsHtml = '';
+                    q.options.forEach((opt, optIndex) => {
+                        let stylingClass = "bg-gray-100 border-gray-200 text-gray-400"; // Không chọn: xám
+                        let icon = "⬜";
+
+                        if (optIndex === q.answer) {
+                            // Đây là đáp án ĐÚNG
+                            if (userSelected == optIndex) {
+                                stylingClass = "bg-green-100 border-green-500 text-green-700 font-bold"; // Chọn đúng: xanh
+                                icon = "✅";
+                            } else {
+                                stylingClass = "bg-gray-100 border-green-400 text-green-600 font-medium"; // Không chọn nhưng là đáp án đúng: xám viền xanh
+                                icon = "👉";
+                            }
+                        } else if (optIndex == userSelected && !isCorrect) {
+                            // Đây là đáp án SAI do user đánh nhầm
+                            stylingClass = "bg-red-100 border-red-500 text-red-700 font-bold"; // Chọn sai: đỏ
+                            icon = "❌";
+                        }
+
+                        optionsHtml += `
+                            <div class="p-3 border rounded-lg mb-2 flex items-start ${stylingClass}">
+                                <div class="w-8 shrink-0 font-bold">${icon}</div>
+                                <div>${opt}</div>
+                            </div>
+                        `;
+                    });
+
+                    const reviewHtml = `
+                        <div class="bg-white p-6 rounded-xl shadow-sm border ${isCorrect ? 'border-green-300' : 'border-red-300'}">
+                            <div class="flex gap-2 items-center mb-4">
+                                <span class="${isCorrect ? 'bg-green-500' : 'bg-red-500'} text-white font-bold w-8 h-8 flex items-center justify-center rounded-full shrink-0">${index + 1}</span>
+                                <h3 class="text-lg font-semibold text-gray-800">${q.question}</h3>
+                            </div>
+                            <div class="pl-10 mb-4">
+                                ${optionsHtml}
+                            </div>
+                            <div class="pl-10">
+                                <div class="bg-blue-50 text-blue-800 p-4 rounded-lg text-sm border border-blue-100">
+                                    <strong>💡 Giải thích:</strong> ${q.explanation}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                    reviewContainer.innerHTML += reviewHtml;
+                });
+
+                // Cập nhật điểm
+                document.getElementById('score-display').innerText = `${score}/${questionsData.length}`;
+                let msg = "Cần cố gắng học kỹ lý thuyết hơn nhé!";
+
+                let percent = (score / questionsData.length) * 100;
+                if (percent >= 80) msg = "Xuất sắc! Bạn nắm rất vững kiến thức trọng tâm Chương 1.";
+                else if (percent >= 50) msg = "Khá tốt! Bạn đã nắm được nền tảng cơ bản, hãy đọc thêm giải thích để hiểu sâu hơn.";
+                document.getElementById('score-message').innerText = msg;
+
+                this.saveHistory(score);
+                this.showView('view-results');
+            }
+        };
+
+        window.onload = () => app.init();
+
+    </script>
+</body>
+
+</html>
